@@ -12,38 +12,21 @@ jobs:
           cat > p.escript <<'ES'
           #!/usr/bin/env escript
           main(_) ->
-            Base = [binary, {active,false}, {reuseaddr,true}],
-            {ok, LS} = gen_tcp:listen(0, [{inet_backend,socket}|Base]),
-            io:format("socket backend sockname ~p~n", [inet:sockname(LS)]),
-            {ok, PS} = inet:port(LS),
-            io:format("connect 127.0.0.1: ~p~n", [gen_tcp:connect({127,0,0,1}, PS, [binary,{active,false}], 1000)]),
-            io:format("connect ::1: ~p~n", [gen_tcp:connect({0,0,0,0,0,0,0,1}, PS, [binary,{active,false}], 1000)]),
-            {ok, L4} = gen_tcp:listen(0, [{inet_backend,socket},{ip,{127,0,0,1}}|Base]),
-            {ok, P4} = inet:port(L4),
-            io:format("socket backend ip127 sockname ~p~n", [inet:sockname(L4)]),
-            R4 = gen_tcp:connect({127,0,0,1}, P4, [binary,{active,false}], 1000),
-            io:format("connect: ~p; accept ~p~n", [R4, gen_tcp:accept(L4, 1000)]),
-            {ok, L5} = gen_tcp:listen(0, [{inet_backend,socket},inet|Base]),
-            {ok, P5} = inet:port(L5),
-            io:format("socket backend inet sockname ~p~n", [inet:sockname(L5)]),
-            R5 = gen_tcp:connect({127,0,0,1}, P5, [binary,{active,false}], 1000),
-            io:format("connect: ~p; accept ~p~n", [R5, gen_tcp:accept(L5, 1000)]),
-            %% default backend sockname
-            {ok, L6} = gen_tcp:listen(0, Base),
-            io:format("default sockname ~p~n", [inet:sockname(L6)]),
-            %% UDS with socket backend roundtrip
-            Path = "C:/Windows/Temp/z.sock",
-            file:delete(Path),
-            {ok, LU} = gen_tcp:listen(0, [{inet_backend,socket},{ip,{local,Path}},binary,{active,false}]),
-            io:format("uds sockname ~p~n", [inet:sockname(LU)]),
-            RU = gen_tcp:connect({local,list_to_binary(Path)}, 0, [{inet_backend,socket},binary,{active,false}], 1000),
-            io:format("uds connect ~p accept ~p~n", [RU, gen_tcp:accept(LU, 1000)]),
-            %% reuseport x3 with catalina-like options
-            Opts = [{mode,binary},{active,false},{nodelay,true},{backlog,1024},{send_timeout,30000},{send_timeout_close,true},{reuseaddr,true},{reuseport,true}],
-            {ok, A} = gen_tcp:listen(0, Opts), {ok, PA} = inet:port(A),
-            io:format("A ~p~n", [PA]),
-            io:format("B ~p~n", [gen_tcp:listen(PA, Opts)]),
-            io:format("C ~p~n", [gen_tcp:listen(PA, Opts)]),
-            io:format("D ~p~n", [gen_tcp:listen(PA, Opts)]).
+            Defaults = [{mode,binary},{active,false},{nodelay,true},{backlog,1024},{send_timeout,30000},{send_timeout_close,true},{reuseaddr,true}],
+            run("catalina order", Defaults ++ [{reuseport,true}]),
+            run("reuseport first", [{reuseport,true}|Defaults]),
+            run("no reuseaddr", [{mode,binary},{active,false},{reuseport,true}]),
+            run("reuseaddr only", Defaults).
+          run(Name, Opts) ->
+            Rs = [try_one(Opts) || _ <- lists:seq(1,300)],
+            Counts = lists:foldl(fun(R,A) -> maps:update_with(R, fun(N)->N+1 end, 1, A) end, #{}, Rs),
+            io:format("~s: ~p~n", [Name, Counts]).
+          try_one(Opts) ->
+            case gen_tcp:listen(0, Opts) of
+              {ok, A} -> {ok, P} = inet:port(A),
+                 R = [case gen_tcp:listen(P, Opts) of {ok,S} -> gen_tcp:close(S), ok; E -> E end || _ <- [1,2]],
+                 gen_tcp:close(A), R;
+              E -> {first, E}
+            end.
           ES
           escript p.escript
