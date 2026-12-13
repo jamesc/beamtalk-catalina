@@ -279,7 +279,10 @@ TestCase subclass: SocketTest
         // Windows only drops the peer once the socket is read and reports
         // the abort; until then `peername` keeps answering. Reading is
         // harmless elsewhere.
-        TCPTransport recv: sock socket length: 0 timeout: 0
+        TCPTransport
+          recv: sock socket
+          length: 0
+          timeout: 0
         Timer sleep: 5
         retries := retries - 1
         live := TCPTransport peername: sock socket

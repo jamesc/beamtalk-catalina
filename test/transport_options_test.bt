@@ -74,10 +74,11 @@ TestCase subclass: TransportOptionsTest
     opened := TCPTransport listen: 0 options: #({#ip, {#local, self.path}})
     // `gen_tcp` has no AF_UNIX on Windows; the documented, clean failure is
     // `eafnosupport`.
-    HostPlatform isWindows ifTrue: [
-      self assert: opened error equals: #eafnosupport
-      ^nil
-    ]
+    HostPlatform isWindows
+      ifTrue: [
+        self assert: opened error equals: #eafnosupport
+        ^nil
+      ]
     ls := opened unwrap
     client := ((Erlang gen_tcp)
       connect: {#local, (Binary fromIolist: self.path)}

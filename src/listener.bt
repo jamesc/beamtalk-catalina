@@ -77,8 +77,9 @@ typed Actor subclass: Listener
     // lacks: there, binding the port again either fails (`eaddrinuse`,
     // `eacces`) or succeeds without sharing the load, depending on the
     // port. So it fails up front and the same way every time.
-    (self.config numListenSockets > 1 and: [Listener isWindows])
-      ifTrue: [^self failWith: #enotsup]
+    (self.config numListenSockets > 1 and: [
+      Listener isWindows
+    ]) ifTrue: [^self failWith: #enotsup]
     transport := self.config transport
     first := transport listen: self.config port options: self.config transportOptions
     first isError ifTrue: [^self failWith: first error]

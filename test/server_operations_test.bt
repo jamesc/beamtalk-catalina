@@ -334,18 +334,19 @@ TestCase subclass: ServerOperationsTest
     path := File tempDirectory ++ "/catalina_uds_" ++ System uniqueId printString ++ ".sock"
     // `gen_tcp` has no AF_UNIX on Windows: the start fails cleanly with the
     // documented reason, `eafnosupport`.
-    HostPlatform isWindows ifTrue: [
-      started := Catalina
-        start: #{
-          #port => 0,
-          #handler => EchoHandler,
-          #numAcceptors => 1,
-          #transportOptions => #({#ip, {#local, path}})
-        }
-      self assert: started isError
-      self assert: (started error printString includesSubstring: "eafnosupport")
-      ^nil
-    ]
+    HostPlatform isWindows
+      ifTrue: [
+        started := Catalina
+          start: #{
+            #port => 0,
+            #handler => EchoHandler,
+            #numAcceptors => 1,
+            #transportOptions => #({#ip, {#local, path}})
+          }
+        self assert: started isError
+        self assert: (started error printString includesSubstring: "eafnosupport")
+        ^nil
+      ]
     self startServer: EchoHandler options: #{
       #transportOptions => #({#ip, {#local, path}})
     }
