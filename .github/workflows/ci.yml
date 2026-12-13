@@ -64,8 +64,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # arm64, and x86_64
-        os: [macos-latest, macos-15-intel]
+        # arm64, and x86_64. The edge channel has no macOS x86_64 build, so
+        # that leg installs the nightly one.
+        include:
+          - os: macos-latest
+            channel: --edge
+          - os: macos-15-intel
+            channel: --nightly
     env:
       REPEATS: 10
     steps:
@@ -78,7 +83,7 @@ jobs:
 
       - name: Install Beamtalk
         run: |
-          curl -fsSL https://beamtalk.dev/install.sh | sudo sh -s -- --edge --prefix /usr/local
+          curl -fsSL https://beamtalk.dev/install.sh | sudo sh -s -- ${{ matrix.channel }} --prefix /usr/local
           beamtalk --version
           uname -m
 
