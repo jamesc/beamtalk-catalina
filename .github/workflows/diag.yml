@@ -10,6 +10,7 @@ jobs:
       - name: probe
         run: |
           cat > p.escript <<'ES'
+          #!/usr/bin/env escript
           main(_) ->
             Base = [binary, {active,false}, {reuseaddr,true}],
             {ok, LS} = gen_tcp:listen(0, [{inet_backend,socket}|Base]),
