@@ -350,13 +350,20 @@ TestCase subclass: HandlerTest
     self assert: (self recv: client) equals: #closed
 
   testTimerResetsFromTheLastClientMessage =>
-    port := self start: EchoWithTimeout options: #{#readTimeout => 100}
+    // Keep the connection busy for longer than twice the read timeout, with
+    // each gap a quarter of it. A timer that ran from the connection's
+    // start would close it at the timeout; one that resets on each message
+    // never sees a gap near the timeout. The loop runs on the clock, not a
+    // fixed count, so a slow machine ends it sooner rather than eating the
+    // margin, which is three quarters of the timeout (300 ms) either side.
+    port := self start: EchoWithTimeout options: #{#readTimeout => 400}
     client := self connect: port
-    4
-      timesRepeat: [
+    started := self millis
+    [self millis - started < 900]
+      whileTrue: [
         self send: "ping" to: client
         self assert: (self recv: client) equals: "ping"
-        Timer sleep: 80
+        Timer sleep: 100
       ]
     self assert: (self recv: client) equals: #closed
     self assert: (self awaitLogged: #timeout)

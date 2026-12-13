@@ -7,11 +7,16 @@
 /// reads it. The closing callbacks and the exit reason are always recorded.
 Handler subclass: RecordingHandler
 
-  /// Append `event` to the log.
+  /// Append `event` to the log. Handlers run in their own processes, so two
+  /// connections can note at once: the append is an atomic update, not a
+  /// read followed by a write that could overwrite the other's entry.
   note: event :: Object -> Nil =>
     options :: Dictionary := self handlerOptions
     table := Ets named: (options at: #table)
-    table at: #log put: ((table at: #log ifAbsent: [#()]) add: event)
+    table at: #log update: [:log |
+      log isNil ifTrue: [#() add: event] ifFalse: [log add: event]
+    ]
+    nil
 
   handleClose: _sock :: Socket state: st :: Object -> Object =>
     self note: {#close, st}

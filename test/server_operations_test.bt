@@ -79,6 +79,13 @@ TestCase subclass: ServerOperationsTest
     (ms div: 10) timesRepeat: [srv isAlive ifTrue: [Timer sleep: 10]]
     srv isAlive not
 
+  /// Wait up to three seconds for the server to have `n` connections.
+  awaitConnections: n :: Integer -> Boolean =>
+    300 timesRepeat: [
+      self server connectionPids unwrap size =:= n ifFalse: [Timer sleep: 10]
+    ]
+    self server connectionPids unwrap size =:= n
+
   // ===== connections =====
   testHandlesSeveralConnections =>
     port := self start: BlockingEcho
@@ -137,16 +144,28 @@ TestCase subclass: ServerOperationsTest
     other := self connect: port
     self assert: (self recv: client) equals: "ready"
     self assert: (self recv: other) equals: "ready"
+    // Each handler logs its pid before it sends "ready", so both are
+    // recorded now; the wait is on the connections, which the server
+    // counts as they start.
+    self assert: (self awaitConnections: 2)
     expected := ((HandlerHarness entries: #pid in: self tableName) collect: [:e |
       e at: 2
     ]) asSet
     self assert: self server connectionPids unwrap asSet equals: expected
     (Erlang gen_tcp) close: client
-    Timer sleep: 100
+    self assert: (self awaitConnections: 1)
     self assert: self server connectionPids unwrap size equals: 1
     (Erlang gen_tcp) close: other
-    Timer sleep: 100
+    self assert: (self awaitConnections: 0)
     self assert: self server connectionPids unwrap equals: #()
+
+  /// The recording fixture appends from every connection's process: none
+  /// of many simultaneous entries may be lost.
+  testRecordingHandlerKeepsConcurrentEntries =>
+    port := self start: Whoami
+    clients := (1 to: 30) collect: [:_i | self connect: port]
+    clients do: [:c | self assert: (self recv: c) equals: "ready"]
+    self assert: (HandlerHarness entries: #pid in: self tableName) size equals: 30
 
   // ===== suspend / resume =====
   testSuspendStopsAcceptingButKeepsExistingConnections =>
