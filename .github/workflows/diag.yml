@@ -1,0 +1,61 @@
+name: diag
+on: push
+jobs:
+  diag:
+    runs-on: windows-latest
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: erlef/setup-beam@v1
+        with: {otp-version: "28.5"}
+      - name: probe
+        run: |
+          cat > p.escript <<'ES'
+          #!/usr/bin/env escript
+          main(_) ->
+            io:format("os ~p otp ~s~n", [os:type(), erlang:system_info(otp_release)]),
+            Base = [binary, {active,false}, {reuseaddr,true}],
+            %% 1 reuseport
+            R1 = gen_tcp:listen(0, Base ++ [{reuseport,true}]),
+            io:format("reuseport first: ~p~n", [R1]),
+            {ok, L1} = R1, {ok, P} = inet:port(L1),
+            io:format("second same port reuseport: ~p~n", [gen_tcp:listen(P, Base ++ [{reuseport,true}])]),
+            io:format("second same port no reuseport: ~p~n", [gen_tcp:listen(P, Base)]),
+            io:format("second same port reuseport_lb: ~p~n", [gen_tcp:listen(P, Base ++ [{reuseport_lb,true}])]),
+            io:format("reuseport first (no reuseaddr): ~p~n", [gen_tcp:listen(0, [{reuseport,true}])]),
+            %% UDS
+            io:format("uds inet: ~p~n", [gen_tcp:listen(0, [{ip,{local,"C:/Windows/Temp/x.sock"}}])]),
+            io:format("uds socket: ~p~n", [gen_tcp:listen(0, [{inet_backend,socket},{ip,{local,"C:/Windows/Temp/y.sock"}}])]),
+            %% inet_backend socket
+            {ok, LS} = gen_tcp:listen(0, [{inet_backend,socket}|Base]),
+            {ok, PS} = inet:port(LS),
+            io:format("socket backend port ~p~n", [PS]),
+            io:format("connect to socket-backend listener: ~p~n", [gen_tcp:connect({127,0,0,1}, PS, [binary,{active,false}], 1000)]),
+            io:format("accept: ~p~n", [gen_tcp:accept(LS, 1000)]),
+            io:format("socket backend, no reuseaddr:~n"),
+            {ok, LS2} = gen_tcp:listen(0, [{inet_backend,socket},binary,{active,false}]),
+            {ok, PS2} = inet:port(LS2),
+            io:format("connect: ~p~n", [gen_tcp:connect({127,0,0,1}, PS2, [binary,{active,false}], 1000)]),
+            io:format("accept: ~p~n", [gen_tcp:accept(LS2, 1000)]),
+            %% connect to closed port
+            {ok, LC} = gen_tcp:listen(0, []), {ok, PC} = inet:port(LC), gen_tcp:close(LC),
+            lists:foreach(fun(T) ->
+              {Us, R} = timer:tc(fun() -> gen_tcp:connect({127,0,0,1}, PC, [binary,{active,false}], T) end),
+              io:format("closed port connect timeout ~p -> ~p after ~p ms~n", [T, R, Us div 1000]) end, [200, 1000, 5000, infinity]),
+            %% abort / peername
+            {ok, LA} = gen_tcp:listen(0, [binary,{active,false}]), {ok, PA} = inet:port(LA),
+            {ok, C} = gen_tcp:connect({127,0,0,1}, PA, [binary,{active,false},{linger,{true,0}}]),
+            {ok, S} = gen_tcp:accept(LA),
+            gen_tcp:close(C),
+            lists:foreach(fun(_) -> timer:sleep(200), io:format("peername after abort ~p; recv ~p~n", [inet:peername(S), gen_tcp:recv(S,0,100)]) end, [1,2,3]),
+            %% closed-by-server then client sends then recv
+            {ok, C2} = gen_tcp:connect({127,0,0,1}, PA, [binary,{active,false}]),
+            {ok, S2} = gen_tcp:accept(LA),
+            gen_tcp:close(S2), timer:sleep(100),
+            io:format("send after server close: ~p~n", [gen_tcp:send(C2, <<"pong">>)]),
+            io:format("recv after server close+send: ~p~n", [gen_tcp:recv(C2,0,2000)]),
+            {ok, C3} = gen_tcp:connect({127,0,0,1}, PA, [binary,{active,false}]),
+            {ok, S3} = gen_tcp:accept(LA),
+            gen_tcp:close(S3), timer:sleep(100),
+            io:format("recv after server close, no send: ~p~n", [gen_tcp:recv(C3,0,2000)]).
+          ES
+          escript p.escript
