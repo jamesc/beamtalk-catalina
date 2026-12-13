@@ -37,7 +37,9 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
             # install.sh runs under Git Bash; no sudo, and a prefix of our own.
-            curl -fsSL https://beamtalk.dev/install.sh | sh -s -- --edge --prefix "$HOME/beamtalk"
+            # edge is not built for Windows (install.sh EDGE_PLATFORMS), so the
+            # nightly, the nearest channel there.
+            curl -fsSL https://beamtalk.dev/install.sh | sh -s -- --nightly --prefix "$HOME/beamtalk"
             echo "$HOME/beamtalk/bin" >> "$GITHUB_PATH"
             export PATH="$HOME/beamtalk/bin:$PATH"
           else
