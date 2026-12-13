@@ -9,6 +9,9 @@
 /// several sockets (`reuseport`). If any socket fails to open, the ones
 /// already open are closed and the start fails with the transport's error.
 ///
+/// On Windows, which has no `SO_REUSEPORT`, more than one listen socket
+/// fails the start with `enotsup` before any socket opens.
+///
 /// Acceptors ask for their socket with `acceptorInfo:`, round-robin over
 /// the sockets. When the listener stops, its sockets close and every
 /// acceptor's `accept` answers `closed`, which ends it normally: that is
@@ -44,6 +47,11 @@ typed Actor subclass: Listener
   class sealed socketIndexFor: id :: Integer count: n :: Integer -> Integer =>
     (id - 1) % n + 1
 
+  /// Whether this runs on Windows, which has no `SO_REUSEPORT`.
+  class sealed isWindows -> Boolean =>
+    {family, _} := (Erlang os) type
+    family =:= #win32
+
   initialize -> Nil => self openSockets
 
   /// The local `{ip, port}` of the first listen socket.
@@ -65,6 +73,12 @@ typed Actor subclass: Listener
 
   /// Open the sockets, or close the ones already open and fail.
   openSockets -> Nil =>
+    // Several listen sockets on one port need `SO_REUSEPORT`, which Windows
+    // lacks: there, binding the port again either fails (`eaddrinuse`,
+    // `eacces`) or succeeds without sharing the load, depending on the
+    // port. So it fails up front and the same way every time.
+    (self.config numListenSockets > 1 and: [Listener isWindows])
+      ifTrue: [^self failWith: #enotsup]
     transport := self.config transport
     first := transport listen: self.config port options: self.config transportOptions
     first isError ifTrue: [^self failWith: first error]

@@ -1,9 +1,10 @@
 // Copyright 2026 James Casey
 // SPDX-License-Identifier: Apache-2.0
 
-/// Port of Thousand Island's `socket_reuse_test.exs`. As there, a platform
-/// without `SO_REUSEPORT` (the listener fails with `eaddrinuse` or
-/// `enotsup`) skips the checks.
+/// Port of Thousand Island's `socket_reuse_test.exs`. Several listen sockets
+/// need `SO_REUSEPORT`, which Windows lacks, so there the listener must
+/// refuse with `enotsup` and the open-several-sockets checks assert that
+/// instead; everywhere else they must open.
 TestCase subclass: SocketReuseTest
 
   config: options :: Dictionary -> ServerConfig =>
@@ -89,8 +90,27 @@ TestCase subclass: SocketReuseTest
               })}
       ]
     self assert: result isError
-    self assert: (result error printString includesSubstring: "eaddrinuse")
+    // Elsewhere the second socket cannot bind the same Unix domain path
+    // (`eaddrinuse`). Windows refuses several listen sockets before opening
+    // any (no `SO_REUSEPORT`), so it never gets that far.
+    expected := HostPlatform isWindows
+      ifTrue: ["enotsup"]
+      ifFalse: ["eaddrinuse"]
+    self assert: (result error printString includesSubstring: expected)
     File delete: path
+
+  testASingleListenSocketOpensWithReuseportOnEveryPlatform =>
+    listener := Listener
+      spawnWith: #{
+        #config => (self
+          config: #{
+            #port => 0,
+            #numListenSockets => 1,
+            #transportOptions => #({#reuseport, true})
+          })
+      }
+    self assert: listener listenSockets size equals: 1
+    listener stop
 
   testCreatesSeveralSocketsWhenReuseportIsEnabled =>
     port := self freePort
@@ -122,8 +142,8 @@ TestCase subclass: SocketReuseTest
         #numAcceptors => 6,
         #transportOptions => #({#reuseport, true})
       }
-    started isOk
-      ifTrue: [
+    (self expectUnsupported: started)
+      ifFalse: [
         srv := started value
         port :: Integer := srv listenerInfo unwrap at: 2
         self assert: port > 0
@@ -134,7 +154,6 @@ TestCase subclass: SocketReuseTest
           ]
         srv stop
       ]
-      ifFalse: [self assert: (self isUnsupported: started error printString)]
 
   testAcceptorsAreDistributedOverTheListenSockets =>
     started := Catalina
@@ -145,11 +164,10 @@ TestCase subclass: SocketReuseTest
         #numAcceptors => 8,
         #transportOptions => #({#reuseport, true})
       }
-    started isOk
-      ifTrue: [
+    (self expectUnsupported: started)
+      ifFalse: [
         srv := started value
         port :: Integer := srv listenerInfo unwrap at: 2
         self assert: (self echo: "test" to: port) equals: "test"
         srv stop
       ]
-      ifFalse: [self assert: (self isUnsupported: started error printString)]
