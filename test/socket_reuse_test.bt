@@ -17,7 +17,7 @@ TestCase subclass: SocketReuseTest
     started isOk
       ifTrue: [started value]
       ifFalse: [
-        self assert: (self isUnsupported: started error printString)
+        self assert: started error printString equals: "DIAG"
         nil
       ]
 
