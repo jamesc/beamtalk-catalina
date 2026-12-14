@@ -342,40 +342,25 @@ TestCase subclass: HandlerTest
     self assert: (self recv: client) equals: #closed
 
   testTimerResetsFromTheLastClientMessage =>
-    // Keep the connection busy for longer than twice the read timeout, with
-    // each gap a quarter of it. A timer that ran from the connection's
-    // start would close it at the timeout; one that resets on each message
-    // never sees a gap near the timeout. The loop runs on the clock, not a
-    // fixed count, so a slow machine ends it sooner rather than eating the
-    // margin, which is three quarters of the timeout (300 ms) either side.
+    // Keep the connection busy for longer than twice the read timeout. A
+    // timer that ran from the connection's start would close it at the
+    // timeout; one that resets on each message never sees a gap near it.
+    // The client is paced by the server's echo, not by a sleep: a sleep can
+    // overshoot by hundreds of milliseconds on a loaded runner (a 100 ms
+    // one took 309 ms on macOS CI, BT-6147), which is a gap the server is
+    // right to time out on. Each gap here is one round trip, so the margin
+    // is the whole read timeout. The loop runs on the clock, so a slow
+    // machine does fewer round trips, not longer gaps.
     port := self start: EchoWithTimeout options: #{#readTimeout => 400}
     client := self connect: port
     started := self millis
-    trace := ""
-    maxGap := 0
-    lastT0 := 0
     [self millis - started < 900]
       whileTrue: [
-        t0 := self millis - started
-        maxGap := maxGap max: t0 - lastT0
-        lastT0 := t0
         self send: "ping" to: client
-        t1 := self millis - started
-        got := self recv: client
-        t2 := self millis - started
-        trace := trace ++ "[send {t0}..{t1} recv {t2} {got}]"
-        got =:= "ping" ifFalse: [
-          self fail: "{trace} server={self log} testNow={self millis}"
-        ]
-        Timer sleep: 100
-        t3 := self millis - started
-        trace := trace ++ "[slept->{t3}]"
+        self assert: (self recv: client) equals: "ping"
       ]
     self assert: (self recv: client) equals: #closed
     self assert: (self awaitLogged: #timeout)
-    maxGap > 250 ifTrue: [
-      self fail: "NEARMISS maxGap={maxGap} {trace} server={self log}"
-    ]
 
   testOneShotTimeoutIgnoresLocalMessages =>
     port := self start: OneShotWithLocal options: #{#readTimeout => 5000}
