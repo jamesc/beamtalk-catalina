@@ -351,11 +351,21 @@ TestCase subclass: HandlerTest
     port := self start: EchoWithTimeout options: #{#readTimeout => 400}
     client := self connect: port
     started := self millis
+    trace := ""
     [self millis - started < 900]
       whileTrue: [
+        t0 := self millis - started
         self send: "ping" to: client
-        self assert: (self recv: client) equals: "ping"
+        t1 := self millis - started
+        got := self recv: client
+        t2 := self millis - started
+        trace := trace ++ "[send {t0}..{t1} recv {t2} {got}]"
+        got =:= "ping" ifFalse: [
+          self fail: "{trace} server={self log} testNow={self millis}"
+        ]
         Timer sleep: 100
+        t3 := self millis - started
+        trace := trace ++ "[slept->{t3}]"
       ]
     self assert: (self recv: client) equals: #closed
     self assert: (self awaitLogged: #timeout)

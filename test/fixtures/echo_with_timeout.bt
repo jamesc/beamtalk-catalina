@@ -5,5 +5,11 @@
 RecordingHandler subclass: EchoWithTimeout
 
   handleData: data :: Object socket: sock :: Socket state: st :: Object -> HandlerResult =>
+    self note: {#data, self now}
     sock send: data
+    self note: {#sent, self now}
     HandlerResult continue: st
+
+  handleTimeout: _sock :: Socket state: _st :: Object -> Object =>
+    self note: {#timeoutAt, self now}
+    self note: #timeout
