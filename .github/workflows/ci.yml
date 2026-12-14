@@ -78,3 +78,53 @@ jobs:
         if: runner.os == 'Linux'
         run: just stress-smoke
         continue-on-error: true
+
+  # BT-6147, BT-6148, BT-6149: the tests that failed intermittently on macOS
+  # (arm64 and x86_64), run repeatedly. A separate job, so it does not touch
+  # the `ci` job's steps (the Windows/macOS matrix of BT-6153 changes those).
+  # Every iteration must pass: there are no retries.
+  macos-repeat:
+    name: macos-repeat (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # arm64, and x86_64. The edge channel has no macOS x86_64 build, so
+        # that leg installs the nightly one.
+        include:
+          - os: macos-latest
+            channel: --edge
+          - os: macos-15-intel
+            channel: --nightly
+    env:
+      REPEATS: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Erlang/OTP
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: "28.5"
+
+      - name: Install Beamtalk
+        run: |
+          curl -fsSL https://beamtalk.dev/install.sh | sudo sh -s -- ${{ matrix.channel }} --prefix /usr/local
+          beamtalk --version
+          uname -m
+
+      - name: Build
+        run: beamtalk build
+
+      # HandlerTest has testTimerResetsFromTheLastClientMessage (BT-6147);
+      # ServerOperationsTest has testEnumeratesConnectionPids (BT-6149) and
+      # testSuspendStopsAcceptingButKeepsExistingConnections (BT-6148).
+      - name: Repeat the affected test classes
+        run: |
+          for i in $(seq 1 "$REPEATS"); do
+            echo "::group::run $i of $REPEATS"
+            beamtalk test test/handler_test.bt --warnings-as-errors
+            beamtalk test test/server_operations_test.bt --warnings-as-errors
+            echo "::endgroup::"
+            echo "run $i: HandlerTest and ServerOperationsTest passed"
+          done
+          echo "$RUNNER_OS $(uname -m): $REPEATS of $REPEATS runs of HandlerTest and ServerOperationsTest passed" >> "$GITHUB_STEP_SUMMARY"

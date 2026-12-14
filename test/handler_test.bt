@@ -247,30 +247,22 @@ TestCase subclass: HandlerTest
     self assert: (self awaitLogged: #timeout)
 
   testClientSendingWithinReadTimeoutKeepsConnectionOpen =>
-    // Thousand Island uses a 100 ms timeout against a 50 ms send cadence.
-    // The margin here is 5x, but a busy CI runner can still stall this
-    // process past the timeout between two sends, and then the handler is
-    // right to time out. The gaps are measured, and a stalled run is
-    // skipped rather than failed.
-    port := self start: LocalPingHandler options: #{#readTimeout => 250}
+    // Keep sending for longer than the read timeout, with each gap a quarter
+    // of it, then check the connection is still open. The loop runs on the
+    // clock, not a fixed count, so a slow machine ends it sooner rather than
+    // eating the margin, which is three quarters of the timeout (750 ms)
+    // between any two sends. Thousand Island's test uses a 100 ms timeout
+    // against a 50 ms cadence; the larger timeout here gives a busy CI
+    // runner room to stall without the handler rightly timing out.
+    port := self start: LocalPingHandler options: #{#readTimeout => 1000}
     client := self connect: port
-    last := self millis
-    maxGap := 0
-    6
-      timesRepeat: [
+    started := self millis
+    [self millis - started < 1200]
+      whileTrue: [
         self send: "ping" to: client
-        now := self millis
-        maxGap := maxGap max: now - last
-        last := now
-        Timer sleep: 50
+        Timer sleep: 250
       ]
-    got := self recv: client within: 10
-    maxGap := maxGap max: self millis - last
-    maxGap < 250
-      ifFalse: [
-        ^self skip: "client stalled {maxGap} ms between sends (>= readTimeout); timing precondition not met"
-      ]
-    self assert: got equals: #timeout
+    self assert: (self recv: client within: 10) equals: #timeout
     self deny: (self log includes: #timeout)
 
   testSyncRecvTimesOutAfterReadTimeout =>
@@ -356,13 +348,22 @@ TestCase subclass: HandlerTest
     self assert: (self recv: client) equals: #closed
 
   testTimerResetsFromTheLastClientMessage =>
-    port := self start: EchoWithTimeout options: #{#readTimeout => 100}
+    // Keep the connection busy for longer than twice the read timeout. A
+    // timer that ran from the connection's start would close it at the
+    // timeout; one that resets on each message never sees a gap near it.
+    // The client is paced by the server's echo, not by a sleep: a sleep can
+    // overshoot by hundreds of milliseconds on a loaded runner (a 100 ms
+    // one took 309 ms on macOS CI, BT-6147), which is a gap the server is
+    // right to time out on. Each gap here is one round trip, so the margin
+    // is the whole read timeout. The loop runs on the clock, so a slow
+    // machine does fewer round trips, not longer gaps.
+    port := self start: EchoWithTimeout options: #{#readTimeout => 400}
     client := self connect: port
-    4
-      timesRepeat: [
+    started := self millis
+    [self millis - started < 900]
+      whileTrue: [
         self send: "ping" to: client
         self assert: (self recv: client) equals: "ping"
-        Timer sleep: 80
       ]
     self assert: (self recv: client) equals: #closed
     self assert: (self awaitLogged: #timeout)

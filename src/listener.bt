@@ -67,7 +67,18 @@ typed Actor subclass: Listener
   /// The `#listener` span, parent of the acceptors' spans.
   listenerSpan -> CatalinaTelemetry => self.span
 
+  /// Close the listen sockets here, before the process exits, so they are
+  /// closed by the time the supervisor's `terminateChild:` returns (what
+  /// `suspend` waits on). Left to the exit, a port closes a moment after
+  /// its owner is gone, and a connect in that window completes against a
+  /// listener that is about to close: some kernels (macOS) then reset that
+  /// connection (`econnreset`) instead of refusing it (`econnrefused`).
   terminate: _reason :: Object -> Nil =>
+    (self hasField: #sockets)
+      ifTrue: [
+        transport := self.config transport
+        self.sockets do: [:s | transport close: s]
+      ]
     (self hasField: #span) ifTrue: [self.span stop]
     nil
 
