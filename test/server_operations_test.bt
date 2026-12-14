@@ -93,7 +93,7 @@ TestCase subclass: ServerOperationsTest
   /// stopping server has closed it (it goes first). Not a refused connect,
   /// which takes seconds to report on Windows.
   awaitStopped: listener :: Listener -> Boolean =>
-    300 timesRepeat: [listener isAlive ifTrue: [Timer sleep: 1]]
+    300 timesRepeat: [listener isAlive ifTrue: [Timer sleep: 10]]
     listener isAlive not
 
   /// Wait up to three seconds for the server to have `n` connections.
