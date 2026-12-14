@@ -13,10 +13,6 @@ jobs:
   ci:
     name: ci (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # macOS is informational: HandlerTest testTimerResetsFromTheLastClientMessage
-    # (100 ms read timeout, 80 ms sleeps) fails there on every run. Ubuntu and
-    # Windows gate.
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
