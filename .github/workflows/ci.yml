@@ -10,7 +10,7 @@ on:
     branches: [main]
 
 jobs:
-  ci:
+  test:
     name: ci (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -74,6 +74,20 @@ jobs:
         if: runner.os == 'Linux'
         run: just stress-smoke
         continue-on-error: true
+
+  # Branch protection requires a check named exactly `ci`. The matrix reports
+  # `ci (<os>)`, so this job is the one required check: it passes only when
+  # every matrix leg did.
+  ci:
+    name: ci
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every matrix leg passed
+        run: |
+          echo "test: ${{ needs.test.result }}"
+          [ "${{ needs.test.result }}" = success ]
 
   # BT-6147, BT-6148, BT-6149: the tests that failed intermittently on macOS
   # (arm64 and x86_64), run repeatedly. A separate job, so it does not touch
