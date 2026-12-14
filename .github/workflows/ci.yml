@@ -10,8 +10,17 @@ on:
     branches: [main]
 
 jobs:
-  ci:
-    runs-on: ubuntu-latest
+  test:
+    name: ci (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        # Git Bash on Windows, so every step (and install.sh) is the same script.
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -19,13 +28,23 @@ jobs:
         uses: erlef/setup-beam@v1
         with:
           otp-version: "28.5"
-          # For the Thousand Island baseline of the bench and stress smoke steps.
-          elixir-version: "1.20.1"
+          # For the Thousand Island baseline of the bench and stress smoke steps
+          # (Linux only).
+          elixir-version: ${{ runner.os == 'Linux' && '"1.20.1"' || '' }}
 
       - name: Install Beamtalk
         # edge tracks beamtalk main per merge; catalina depends on unreleased stdlib work (BT-3957)
         run: |
-          curl -fsSL https://beamtalk.dev/install.sh | sudo sh -s -- --edge --prefix /usr/local
+          if [ "$RUNNER_OS" = Windows ]; then
+            # install.sh runs under Git Bash; no sudo, and a prefix of our own.
+            # edge is not built for Windows (install.sh EDGE_PLATFORMS), so the
+            # nightly, the nearest channel there.
+            curl -fsSL https://beamtalk.dev/install.sh | sh -s -- --nightly --prefix "$HOME/beamtalk"
+            echo "$HOME/beamtalk/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/beamtalk/bin:$PATH"
+          else
+            curl -fsSL https://beamtalk.dev/install.sh | sudo sh -s -- --edge --prefix /usr/local
+          fi
           beamtalk --version
 
       - name: Install just
@@ -47,12 +66,28 @@ jobs:
       # BT-4051: short versions of `just bench` and `just stress`. Shared
       # runners make the numbers noisy, so these are informational only.
       - name: Bench smoke
+        if: runner.os == 'Linux'
         run: just bench-smoke
         continue-on-error: true
 
       - name: Stress smoke
+        if: runner.os == 'Linux'
         run: just stress-smoke
         continue-on-error: true
+
+  # Branch protection requires a check named exactly `ci`. The matrix reports
+  # `ci (<os>)`, so this job is the one required check: it passes only when
+  # every matrix leg did.
+  ci:
+    name: ci
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every matrix leg passed
+        run: |
+          echo "test: ${{ needs.test.result }}"
+          [ "${{ needs.test.result }}" = success ]
 
   # BT-6147, BT-6148, BT-6149: the tests that failed intermittently on macOS
   # (arm64 and x86_64), run repeatedly. A separate job, so it does not touch

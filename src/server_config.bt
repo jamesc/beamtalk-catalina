@@ -67,7 +67,7 @@ sealed typed Value subclass: ServerConfig
   /// - `#genServerOptions` (List, default `#()`) — accepted and stored; no engine reads it yet.
   /// - `#supervisorOptions` (Dictionary or List, default `#()`) — supervisor start options; a `{#name, n}` entry registers the server (see `Catalina`); a Dictionary becomes a proplist once, a List passes through raw.
   /// - `#numAcceptors` (Integer, default `100`) — acceptor processes waiting on the listen sockets.
-  /// - `#numListenSockets` (Integer, default `1`) — listen sockets; more than one needs `reuseport` or `reuseport_lb` in `transportOptions`.
+  /// - `#numListenSockets` (Integer, default `1`) — listen sockets; more than one needs `reuseport` or `reuseport_lb` in `transportOptions`, and is not supported on Windows (the start fails with `enotsup`).
   /// - `#numConnections` (Integer | `#infinity`, default `16384`) — most handler processes at once per acceptor.
   /// - `#maxConnectionsRetryCount` (Integer, default `5`) — times a handler start is retried while the connection supervisor is full.
   /// - `#maxConnectionsRetryWait` (Integer, default `1000`) — milliseconds between handler start retries.

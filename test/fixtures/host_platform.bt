@@ -1,0 +1,13 @@
+// Copyright 2026 James Casey
+// SPDX-License-Identifier: Apache-2.0
+
+/// The platform the tests run on, for the few behaviours the OS decides
+/// (Windows has no `SO_REUSEPORT` and no Unix domain sockets in `gen_tcp`,
+/// and reports connection failures differently from Linux and macOS).
+/// Independent of the library, so a test of the library's own platform
+/// handling does not ask the library what the platform is.
+sealed typed Object subclass: HostPlatform
+
+  class isWindows -> Boolean =>
+    {family, _} := (Erlang os) type
+    family =:= #win32

@@ -8,7 +8,9 @@
 /// `gen_tcp` listen options, as a Dictionary or a proplist (see
 /// `ServerConfig`). The most common is `ip`: `{127, 0, 0, 1}`,
 /// an IPv6 8-tuple, `#loopback`, `#any`, or `{#local, "/path/to.sock"}` for
-/// a Unix domain socket (with port 0). `TransportOptions` adds the required
+/// a Unix domain socket (with port 0); on Windows `gen_tcp` has no Unix
+/// domain sockets, so `listen:options:` answers `Result error: #eafnosupport`.
+/// `TransportOptions` adds the required
 /// options and the defaults (`backlog 1024`, `nodelay true`,
 /// `send_timeout 30000`, `send_timeout_close true`, `reuseaddr true`).
 ///

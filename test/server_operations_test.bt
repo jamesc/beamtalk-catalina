@@ -41,6 +41,16 @@ TestCase subclass: ServerOperationsTest
       with: #(#binary, {#active, false})
       with: 1000) unwrap
 
+  /// How long a connection attempt to a port nobody listens on may take
+  /// before it is shown to have failed. Linux and macOS refuse at once.
+  /// Windows retransmits the SYN (about three times, 500 ms apart) before it
+  /// reports `econnrefused`: measured at 2.0 s on windows-latest, where a
+  /// 200 ms or 1000 ms attempt answers `timeout` and only a 5 s one gets the
+  /// refusal. So the bound is the platform's, and the answer asserted is
+  /// `econnrefused` everywhere.
+  refusalTimeout -> Integer =>
+    HostPlatform isWindows ifTrue: [5000] ifFalse: [200]
+
   /// A connection attempt's result: the socket, or the bare error.
   tryConnect: port :: Integer -> Result =>
     TransportResult
@@ -48,7 +58,7 @@ TestCase subclass: ServerOperationsTest
         connect: {127, 0, 0, 1}
         with: port
         with: #(#binary, {#active, false})
-        with: 200)
+        with: self refusalTimeout)
 
   send: data :: String to: client :: Object -> Object =>
     (Erlang gen_tcp) send: client with: data
@@ -328,8 +338,12 @@ TestCase subclass: ServerOperationsTest
     self assert: (self recv: client) equals: "HI"
 
   testTcpInetBackendOption =>
+    // Explicit loopback: with the `socket` backend OTP on Windows binds the
+    // default address to the machine's primary interface (10.1.0.109 on
+    // windows-latest), not the wildcard, so a client on 127.0.0.1 never
+    // connects. The option still goes through the `socket` backend.
     port := self start: EchoHandler options: #{
-      #transportOptions => #({#inet_backend, #socket})
+      #transportOptions => #({#inet_backend, #socket}, {#ip, {127, 0, 0, 1}})
     }
     client := self connect: port
     self send: "HI" to: client
@@ -337,6 +351,21 @@ TestCase subclass: ServerOperationsTest
 
   testServesOverAUnixDomainSocket =>
     path := File tempDirectory ++ "/catalina_uds_" ++ System uniqueId printString ++ ".sock"
+    // `gen_tcp` has no AF_UNIX on Windows: the start fails cleanly with the
+    // documented reason, `eafnosupport`.
+    HostPlatform isWindows
+      ifTrue: [
+        started := Catalina
+          start: #{
+            #port => 0,
+            #handler => EchoHandler,
+            #numAcceptors => 1,
+            #transportOptions => #({#ip, {#local, path}})
+          }
+        self assert: started isError
+        self assert: (started error printString includesSubstring: "eafnosupport")
+        ^nil
+      ]
     self startServer: EchoHandler options: #{
       #transportOptions => #({#ip, {#local, path}})
     }

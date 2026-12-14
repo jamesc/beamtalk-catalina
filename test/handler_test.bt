@@ -287,7 +287,13 @@ TestCase subclass: HandlerTest
     Timer sleep: 100
     // Already closed by the 50 ms timeout; the "pong" round would use it too.
     self send: "pong" to: client
-    self assert: (self recv: client within: 2000) equals: #closed
+    // The write reaches a connection the server already closed, which resets
+    // it. Linux and macOS then report the end as `closed`; Winsock reports
+    // `econnaborted` (measured on windows-latest: only after a write to the
+    // closed connection; with no write it reads `closed`). Either way the
+    // connection is gone and the timeout was logged.
+    ended := HostPlatform isWindows ifTrue: [#econnaborted] ifFalse: [#closed]
+    self assert: (self recv: client within: 2000) equals: ended
     self assert: (self awaitLogged: #timeout)
 
   testCallsTheContinuationSelector =>
