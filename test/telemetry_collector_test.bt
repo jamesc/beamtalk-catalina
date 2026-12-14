@@ -1,0 +1,43 @@
+// Copyright 2026 James Casey
+// SPDX-License-Identifier: Apache-2.0
+
+/// `TelemetryCollector` records events emitted by many processes at once
+/// without losing any (BT-6245: `TelemetryTest` lost an `acceptor stop`
+/// when it and `listener stop` were emitted a moment apart).
+TestCase subclass: TelemetryCollectorTest
+
+  tableName -> Symbol => #catalinaTelemetryCollectorTest
+
+  setUp =>
+    Ets new: self tableName type: #set
+    self
+
+  tearDown =>
+    TelemetryCollector detach: self tableName
+    (Ets named: self tableName) delete
+
+  testConcurrentEmittersLoseNoEvents =>
+    TelemetryCollector attachAll: #collectorProbe table: self tableName
+    name := self tableName
+    1
+      to: 200
+      do: [:_i |
+        Erlang erlang
+          spawn: [
+            Telemetry
+              execute: #(#catalina, #listener, #stop)
+              measurements: #{}
+              metadata: #{#handler => #collectorProbe}
+            Erlang ets insert: name with: {{#done, Erlang erlang unique_integer}, true}
+          ]
+      ]
+    // Each emitter marks itself done after emitting; wait for all 200.
+    [
+      (Erlang ets match_object: name with: {{#done, #_}, #_}) size < 200
+    ] whileTrue: [Timer sleep: 5]
+    self
+      assert: (TelemetryCollector
+        events: #listener
+        named: #stop
+        in: self tableName) size
+      equals: 200
