@@ -89,23 +89,12 @@ TestCase subclass: ServerOperationsTest
     (ms div: 10) timesRepeat: [srv isAlive ifTrue: [Timer sleep: 10]]
     srv isAlive not
 
-  /// Wait up to three seconds for new connections to be refused, which
-  /// means the stopping server has closed its listener.
-  awaitRefused: port :: Integer -> Boolean =>
-    tries := 0
-    refused := false
-    [refused not and: [tries < 3000]]
-      whileTrue: [
-        attempt := self tryConnect: port
-        attempt isError
-          ifTrue: [refused := true]
-          ifFalse: [
-            (Erlang gen_tcp) close: attempt value
-            tries := tries + 1
-            Timer sleep: 1
-          ]
-      ]
-    refused
+  /// Wait up to three seconds for `listener` to be gone, which means a
+  /// stopping server has closed it (it goes first). Not a refused connect,
+  /// which takes seconds to report on Windows.
+  awaitStopped: listener :: Listener -> Boolean =>
+    300 timesRepeat: [listener isAlive ifTrue: [Timer sleep: 1]]
+    listener isAlive not
 
   /// Wait up to three seconds for the server to have `n` connections.
   awaitConnections: n :: Integer -> Boolean =>
@@ -256,10 +245,11 @@ TestCase subclass: ServerOperationsTest
     client := self connect: port
     self assert: (self awaitConnections: 1)
     srv := self server
+    listener := srv listener unwrap
     self stopInBackground: srv
-    // The listener closes first, so a refused connection means the stop has
-    // begun; the connection still being served is the point of the test.
-    self assert: (self awaitRefused: port)
+    // The listener closes first, so it being gone means the stop has begun;
+    // the connection still being served is the point of the test.
+    self assert: (self awaitStopped: listener)
     self assert: srv isAlive
     self send: "HELLO" to: client
     self assert: (self recv: client) equals: "HELLO"
