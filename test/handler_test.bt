@@ -247,20 +247,20 @@ TestCase subclass: HandlerTest
     self assert: (self awaitLogged: #timeout)
 
   testClientSendingWithinReadTimeoutKeepsConnectionOpen =>
-    // Keep sending for longer than the read timeout, with each gap a quarter
-    // of it, then check the connection is still open. The loop runs on the
-    // clock, not a fixed count, so a slow machine ends it sooner rather than
-    // eating the margin, which is three quarters of the timeout (750 ms)
-    // between any two sends. Thousand Island's test uses a 100 ms timeout
-    // against a 50 ms cadence; the larger timeout here gives a busy CI
-    // runner room to stall without the handler rightly timing out.
-    port := self start: LocalPingHandler options: #{#readTimeout => 1000}
+    // Keep the connection busy for longer than the read timeout, then check
+    // it is still open. The client is paced by the server's echo, not by a
+    // sleep: a sleep can overshoot by hundreds of milliseconds on a loaded
+    // macOS runner (BT-6147, BT-6230), a gap the server is right to time
+    // out on. Each gap here is one round trip, so the margin is the whole
+    // read timeout. The loop runs on the clock, so a slow machine does
+    // fewer round trips, not longer gaps.
+    port := self start: EchoWithTimeout options: #{#readTimeout => 1000}
     client := self connect: port
     started := self millis
     [self millis - started < 1200]
       whileTrue: [
         self send: "ping" to: client
-        Timer sleep: 250
+        self assert: (self recv: client) equals: "ping"
       ]
     self assert: (self recv: client within: 10) equals: #timeout
     self deny: (self log includes: #timeout)

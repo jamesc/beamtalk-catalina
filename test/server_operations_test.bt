@@ -89,6 +89,13 @@ TestCase subclass: ServerOperationsTest
     (ms div: 10) timesRepeat: [srv isAlive ifTrue: [Timer sleep: 10]]
     srv isAlive not
 
+  /// Wait up to three seconds for `listener` to be gone, which means a
+  /// stopping server has closed it (it goes first). Not a refused connect,
+  /// which takes seconds to report on Windows.
+  awaitStopped: listener :: Listener -> Boolean =>
+    300 timesRepeat: [listener isAlive ifTrue: [Timer sleep: 10]]
+    listener isAlive not
+
   /// Wait up to three seconds for the server to have `n` connections.
   awaitConnections: n :: Integer -> Boolean =>
     300 timesRepeat: [
@@ -229,13 +236,20 @@ TestCase subclass: ServerOperationsTest
     self assert: (self awaitDeath: srv within: 3000)
 
   testForciblyShutsDownConnectionsAfterShutdownTimeout =>
+    // No sleeps: each wait is on the event itself. A `Timer sleep:` can
+    // overshoot by hundreds of milliseconds on a loaded macOS runner
+    // (BT-6230), and the 500 ms shutdown timeout, which the server measures
+    // correctly from the start of the stop, would then expire before the
+    // client got to say HELLO.
     port := self start: BlockingEcho options: #{#shutdownTimeout => 500}
     client := self connect: port
-    Timer sleep: 100
+    self assert: (self awaitConnections: 1)
     srv := self server
+    listener := srv listener unwrap
     self stopInBackground: srv
-    Timer sleep: 100
-    // Still waiting on the open connection, which still works.
+    // The listener closes first, so it being gone means the stop has begun;
+    // the connection still being served is the point of the test.
+    self assert: (self awaitStopped: listener)
     self assert: srv isAlive
     self send: "HELLO" to: client
     self assert: (self recv: client) equals: "HELLO"

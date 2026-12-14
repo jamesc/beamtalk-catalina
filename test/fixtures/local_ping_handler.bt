@@ -3,11 +3,16 @@
 
 /// `ReadTimeout`: floods itself with local messages every 10 ms, which
 /// must not reset the read timer.
+///
+/// The first wait for data has no timeout: the test's client sends "ping"
+/// some time after the connection is ready, and the 50 ms timer armed at
+/// connect would close the connection before it did on a slow runner
+/// (BT-6230). From the ping on, the read timeout applies as usual.
 RecordingHandler subclass: LocalPingHandler
 
   handleConnection: _sock :: Socket state: st :: Object -> HandlerResult =>
     self scheduleLocalPing
-    HandlerResult continue: st
+    HandlerResult continue: st timeout: #infinity
 
   handleData: _data :: Object socket: _sock :: Socket state: st :: Object -> HandlerResult =>
     self note: #ping

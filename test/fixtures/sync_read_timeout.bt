@@ -3,7 +3,15 @@
 
 /// `SyncReadTimeout`: a blocking `recv` inside the callback times out
 /// after the read timeout, and the `#timeout` error is a read timeout.
+///
+/// The first wait for data has no timeout: the test's client sends "ping"
+/// some time after the connection is ready, and a 50 ms timer armed at
+/// connect would close the connection before it did on a slow runner
+/// (BT-6230). The 50 ms read timeout still governs the blocking `recv`.
 RecordingHandler subclass: SyncReadTimeout
+
+  handleConnection: _sock :: Socket state: st :: Object -> HandlerResult =>
+    HandlerResult continue: st timeout: #infinity
 
   handleData: _data :: Object socket: sock :: Socket state: st :: Object -> HandlerResult =>
     self note: #ping
