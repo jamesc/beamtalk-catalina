@@ -352,9 +352,13 @@ TestCase subclass: HandlerTest
     client := self connect: port
     started := self millis
     trace := ""
+    maxGap := 0
+    lastT0 := 0
     [self millis - started < 900]
       whileTrue: [
         t0 := self millis - started
+        maxGap := maxGap max: t0 - lastT0
+        lastT0 := t0
         self send: "ping" to: client
         t1 := self millis - started
         got := self recv: client
@@ -369,6 +373,9 @@ TestCase subclass: HandlerTest
       ]
     self assert: (self recv: client) equals: #closed
     self assert: (self awaitLogged: #timeout)
+    maxGap > 250 ifTrue: [
+      self fail: "NEARMISS maxGap={maxGap} {trace} server={self log}"
+    ]
 
   testOneShotTimeoutIgnoresLocalMessages =>
     port := self start: OneShotWithLocal options: #{#readTimeout => 5000}
