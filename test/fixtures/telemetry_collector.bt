@@ -3,9 +3,12 @@
 
 /// `TelemetryHelpers` from Thousand Island's tests: attach one handler to
 /// every Catalina event and record the ones for a given handler class, as
-/// `{event, measurements, metadata}` tuples in an Ets table's `#events`
-/// list. The handler runs in the emitting process, so it records in Ets
-/// rather than in the test.
+/// `{event, measurements, metadata}` tuples in an Ets table, one row per
+/// event under a `{#catalinaEvent, N}` key. The handler runs in the emitting
+/// process, so it records in Ets rather than in the test. Processes emit
+/// concurrently (the listener's `stop` and the acceptor's, a moment apart),
+/// so each event is its own atomic insert: appending to one shared list is a
+/// read-modify-write that loses an event when two emitters interleave.
 sealed typed Object subclass: TelemetryCollector
 
   /// Every event Catalina emits.
@@ -21,19 +24,20 @@ sealed typed Object subclass: TelemetryCollector
       do: [:event :measurements :metadata |
         (metadata at: #handler ifAbsent: [nil]) =:= handler
           ifTrue: [
-            table := Ets named: name
-            table at: #events put: ((table at: #events ifAbsent: [
-              #()
-            ]) add: {event, measurements, metadata})
+            // `N` is monotonic across processes, so sorting by key restores
+            // emission order.
+            n := Erlang erlang unique_integer: #(#monotonic)
+            Erlang ets insert: name with: {{#catalinaEvent, n}, {event, measurements, metadata}}
           ]
       ]) unwrap
     nil
 
   class detach: name :: Symbol -> Nil => Telemetry detach: name
 
-  /// The events recorded so far.
+  /// The events recorded so far, in emission order.
   class eventsIn: name :: Symbol -> List(Tuple) =>
-    (Ets named: name) at: #events ifAbsent: [#()]
+    rows :: List(Tuple) := Erlang ets match_object: name with: {{#catalinaEvent, #_}, #_}
+    (Erlang lists sort: rows) collect: [:row | row at: 2]
 
   /// The recorded events named `span` `suffix`.
   class events: span :: Symbol named: suffix :: Symbol in: name :: Symbol -> List(Tuple) =>
