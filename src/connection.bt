@@ -35,7 +35,12 @@ sealed typed Object subclass: Connection
   /// The acceptor passes its own pid explicitly: this runs in the caller's
   /// process, so calling `erlang:self/0` here would read the caller, not the
   /// class process.
-  class start: rawSocket :: Port | Tuple connections: connections :: ConnectionSupervisor config: config :: ServerConfig handlerConfig: handlerConfig :: HandlerConfig span: span :: CatalinaTelemetry | Nil acceptor: acceptor :: Pid -> Result(Nil, Object) =>
+  class start: rawSocket :: Port | Tuple
+    connections: connections :: ConnectionSupervisor
+    config: config :: ServerConfig
+    handlerConfig: handlerConfig :: HandlerConfig
+    span: span :: CatalinaTelemetry | Nil
+    acceptor: acceptor :: Pid -> Result(Nil, Object) =>
     startTime := CatalinaTelemetry monotonicTime
     transport := handlerConfig transport
     started := self
@@ -43,42 +48,38 @@ sealed typed Object subclass: Connection
       args: #{#handlerOptions => config handlerOptions, #acceptor => acceptor}
       retries: config maxConnectionsRetryCount
       wait: config maxConnectionsRetryWait
-    started isError
-      ifTrue: [
-        transport close: rawSocket
-        ^(self isMaxChildren: started error) ifTrue: [
-          Result error: #too_many_connections
-        ] ifFalse: [Result error: {#spawn_error, started error}]
-      ]
+    started isError ifTrue: [
+      transport close: rawSocket
+      ^(self isMaxChildren: started error)
+        ifTrue: [Result error: #too_many_connections]
+        ifFalse: [Result error: {#spawn_error, started error}]
+    ]
     handler := started value
     handedOff := transport controllingProcess: rawSocket pid: handler pid
-    handedOff isError
-      ifTrue: [
-        // Ownership stays here when the transfer fails: close the socket,
-        // then terminate the idle handler.
-        transport close: rawSocket
-        connections terminateChild: handler
-        ^Result error: {#controlling_process, handedOff error}
-      ]
+    handedOff isError ifTrue: [
+      // Ownership stays here when the transfer fails: close the socket,
+      // then terminate the idle handler.
+      transport close: rawSocket
+      connections terminateChild: handler
+      ^Result error: {#controlling_process, handedOff error}
+    ]
     handler pid send: {#catalina_ready, rawSocket, handlerConfig, span, startTime}
     Result ok: nil
 
   /// `startChild:`, retried while the supervisor is full.
-  class startChildOn: connections :: ConnectionSupervisor args: args :: Dictionary(Symbol, Object) retries: retries :: Integer wait: wait :: Integer -> Result(Handler, Error) =>
+  class startChildOn: connections :: ConnectionSupervisor
+    args: args :: Dictionary(Symbol, Object)
+    retries: retries :: Integer
+    wait: wait :: Integer -> Result(Handler, Error) =>
     result := connections startChild: args
     remaining := retries
     // `isError` first: the common, successful start then skips the error
     // classification (`isKindOf:` is a call into the class process; BT-4051).
-    [
-      result isError and: [
-        (self isMaxChildren: result error) and: [remaining > 0]
-      ]
+    [result isError and: [(self isMaxChildren: result error) and: [remaining > 0]]] whileTrue: [
+      Timer sleep: wait
+      remaining := remaining - 1
+      result := connections startChild: args
     ]
-      whileTrue: [
-        Timer sleep: wait
-        remaining := remaining - 1
-        result := connections startChild: args
-      ]
     result
 
   /// Whether a `startChild:` error is the supervisor being full.

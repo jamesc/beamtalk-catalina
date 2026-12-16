@@ -47,15 +47,13 @@ sealed typed Object subclass: FlakyTransport
 
   class accept: listenSocket :: Object -> Result =>
     injected := self next: {#catalinaFlakyAccept, self portOf: listenSocket}
-    injected isNil ifTrue: [
-      (Erlang gen_tcp) accept: listenSocket
-    ] ifFalse: [Result error: injected]
+    injected isNil ifTrue: [(Erlang gen_tcp) accept: listenSocket] ifFalse: [Result error: injected]
 
   class controllingProcess: socket :: Object pid: pid :: Pid -> Result =>
     injected := self next: {#catalinaFlakyControllingProcess, self portOf: socket}
-    injected isNil ifTrue: [
-      (Erlang gen_tcp) controlling_process: socket with: pid
-    ] ifFalse: [Result error: injected]
+    injected isNil
+      ifTrue: [(Erlang gen_tcp) controlling_process: socket with: pid]
+      ifFalse: [Result error: injected]
 
   class handshake: socket :: Object -> Result => Result ok: socket
 
@@ -63,15 +61,15 @@ sealed typed Object subclass: FlakyTransport
     Result error: #unsupported_upgrade
 
   class recv: socket :: Object length: length :: Integer timeout: timeout :: Object -> Result =>
-    (Erlang gen_tcp)
-      recv: socket
-      with: length
-      with: timeout
+    (Erlang gen_tcp) recv: socket with: length with: timeout
 
   class send: socket :: Object data: data :: Object -> Result =>
     (Erlang gen_tcp) send: socket with: data
 
-  class sendfile: _socket :: Object filename: _filename :: String offset: _offset :: Integer length: _length :: Integer -> Result =>
+  class sendfile: _socket :: Object
+    filename: _filename :: String
+    offset: _offset :: Integer
+    length: _length :: Integer -> Result =>
     Result error: #not_supported
 
   class getopts: socket :: Object options: options :: List -> Result =>
@@ -95,8 +93,6 @@ sealed typed Object subclass: FlakyTransport
 
   class getstat: socket :: Object -> Result => (Erlang inet) getstat: socket
 
-  class negotiatedProtocol: _socket :: Object -> Result =>
-    Result error: #protocol_not_negotiated
+  class negotiatedProtocol: _socket :: Object -> Result => Result error: #protocol_not_negotiated
 
-  class connectionInformation: _socket :: Object -> Result =>
-    Result error: #not_secure
+  class connectionInformation: _socket :: Object -> Result => Result error: #not_secure

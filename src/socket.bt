@@ -47,7 +47,10 @@ sealed typed Value subclass: Socket
 
   /// A Socket over an accepted raw socket, with the handler settings from
   /// `handlerConfig` and the connection's telemetry `span`.
-  class wrap: rawSocket :: Port | Tuple peername: peer :: SocketAddress | Nil handlerConfig: handlerConfig :: HandlerConfig span: span :: CatalinaTelemetry | Nil -> Socket =>
+  class wrap: rawSocket :: Port | Tuple
+    peername: peer :: SocketAddress | Nil
+    handlerConfig: handlerConfig :: HandlerConfig
+    span: span :: CatalinaTelemetry | Nil -> Socket =>
     Socket
       socket: rawSocket
       transport: handlerConfig transport
@@ -62,9 +65,9 @@ sealed typed Value subclass: Socket
   /// handshaken socket. On failure the span is left to the handler, which
   /// stops it once when it closes the connection.
   handshake -> Result(Socket, Object) =>
-    result := (self.transport respondsTo: #handshake:timeout:) ifTrue: [
-      self.transport handshake: self.socket timeout: self.handshakeTimeout
-    ] ifFalse: [self.transport handshake: self.socket]
+    result := (self.transport respondsTo: #handshake:timeout:)
+      ifTrue: [self.transport handshake: self.socket timeout: self.handshakeTimeout]
+      ifFalse: [self.transport handshake: self.socket]
     result map: [:inner | self withSocket: inner]
 
   /// Upgrade the connection to `newTransport` (for example to TLS) and
@@ -79,8 +82,7 @@ sealed typed Value subclass: Socket
   recv -> Result(Binary, Object) => self recv: 0
 
   /// Up to `length` bytes (0: the next available), waiting at most `readTimeout`.
-  recv: length :: Integer -> Result(Binary, Object) =>
-    self recv: length timeout: nil
+  recv: length :: Integer -> Result(Binary, Object) => self recv: length timeout: nil
 
   /// Up to `length` bytes, waiting at most `timeout` ms (`nil`: `readTimeout`).
   /// Emits `recv` (`#data`) or `recv_error` (`#error`).
@@ -89,64 +91,55 @@ sealed typed Value subclass: Socket
       recv: self.socket
       length: length
       timeout: (timeout ifNil: [self.readTimeout])
-    self isTraced
-      ifTrue: [
-        result match: [
-          Result ok: data -> self untimed: #recv measurements: #{#data => data};
-          Result error: reason -> self event: #recv_error measurements: #{
-            #error => reason
-          }
-        ]
+    self isTraced ifTrue: [
+      result match: [
+        Result ok: data -> self untimed: #recv measurements: #{#data => data};
+        Result error: reason -> self event: #recv_error measurements: #{#error => reason}
       ]
+    ]
     result
 
   /// Send a String or iodata. Emits `send` (`#data`) or `send_error`
   /// (`#data`, `#error`).
   send: data :: Object -> Result(Nil, Object) =>
     result := self.transport send: self.socket data: data
-    self isTraced
-      ifTrue: [
-        result match: [
-          Result ok: _ -> self untimed: #send measurements: #{#data => data};
-          Result error: reason -> self event: #send_error measurements: #{
-            #data => data,
-            #error => reason
-          }
-        ]
+    self isTraced ifTrue: [
+      result match: [
+        Result ok: _ -> self untimed: #send measurements: #{#data => data};
+        Result error: reason -> self
+          event: #send_error
+          measurements: #{#data => data, #error => reason}
       ]
+    ]
     result
 
   /// Send `length` bytes of the file at `filename` from `offset` (0: to the
   /// end). Emits `sendfile` (`#filename`, `#offset`, `#bytes_written`) or
   /// `sendfile_error` (`#filename`, `#offset`, `#length`, `#error`).
-  sendfile: filename :: String offset: offset :: Integer length: length :: Integer -> Result(Integer, Object) =>
-    result := self.transport
-      sendfile: self.socket
-      filename: filename
-      offset: offset
-      length: length
+  sendfile: filename :: String
+    offset: offset :: Integer
+    length: length :: Integer -> Result(Integer, Object) =>
+    result := self.transport sendfile: self.socket filename: filename offset: offset length: length
     self isTraced ifFalse: [^result]
     result match: [
-      Result ok: written -> self untimed: #sendfile measurements: #{
-        #filename => filename,
-        #offset => offset,
-        #bytes_written => written
-      };
-      Result error: reason -> self event: #sendfile_error measurements: #{
-        #filename => filename,
-        #offset => offset,
-        #length => length,
-        #error => reason
-      }
+      Result ok: written -> self
+        untimed: #sendfile
+        measurements: #{#filename => filename, #offset => offset, #bytes_written => written};
+      Result error: reason -> self
+        event: #sendfile_error
+        measurements: #{
+          #filename => filename,
+          #offset => offset,
+          #length => length,
+          #error => reason
+        }
     ]
     result
 
   /// Shut the connection down in one direction: `#read`, `#write` or
   /// `#read_write`. Emits `socket_shutdown` (`#way`).
   shutdown: way :: Symbol -> Result(Nil, Object) =>
-    self isTraced ifTrue: [
-      self event: #socket_shutdown measurements: #{#way => way}
-    ]
+    self isTraced ifTrue: [self event: #socket_shutdown measurements: #{#way => way}]
     self.transport shutdown: self.socket how: way
 
   /// Close the connection. The handler that owns it also closes it when it exits.
@@ -161,8 +154,7 @@ sealed typed Value subclass: Socket
     self.transport setopts: self.socket options: options
 
   /// The local `{ip, port}`.
-  sockname -> Result(SocketAddress, Object) =>
-    self.transport sockname: self.socket
+  sockname -> Result(SocketAddress, Object) => self.transport sockname: self.socket
 
   /// The remote `{ip, port}` captured at accept time. Always `Result ok:`.
   peername -> Result(SocketAddress | Nil, Object) => Result ok: self.peername
@@ -174,12 +166,10 @@ sealed typed Value subclass: Socket
   isSecure -> Boolean => self.transport isSecure
 
   /// The socket's `inet:getstat/1` counters.
-  getstat -> Result(List(Tuple(Symbol, Integer)), Object) =>
-    self.transport getstat: self.socket
+  getstat -> Result(List(Tuple(Symbol, Integer)), Object) => self.transport getstat: self.socket
 
   /// The protocol negotiated in the handshake (ALPN), if any.
-  negotiatedProtocol -> Result(String, Object) =>
-    self.transport negotiatedProtocol: self.socket
+  negotiatedProtocol -> Result(String, Object) => self.transport negotiatedProtocol: self.socket
 
   /// The TLS connection information, or `Result error: #not_secure`.
   connectionInformation -> Result(List(Tuple), Object) =>
@@ -198,24 +188,12 @@ sealed typed Value subclass: Socket
   /// An event on the connection span, with the time (`span_event/4`).
   event: name :: Symbol measurements: measurements :: Dictionary(Symbol, Object) -> Socket =>
     span := self.span
-    span isNil
-      ifFalse: [
-        span
-          event: name
-          measurements: measurements
-          metadata: #{}
-      ]
+    span isNil ifFalse: [span event: name measurements: measurements metadata: #{}]
     self
 
   /// An event on the connection span, without the time
   /// (`untimed_span_event/4`).
   untimed: name :: Symbol measurements: measurements :: Dictionary(Symbol, Object) -> Socket =>
     span := self.span
-    span isNil
-      ifFalse: [
-        span
-          untimedEvent: name
-          measurements: measurements
-          metadata: #{}
-      ]
+    span isNil ifFalse: [span untimedEvent: name measurements: measurements metadata: #{}]
     self

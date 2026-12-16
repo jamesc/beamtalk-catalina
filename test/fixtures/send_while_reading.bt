@@ -6,18 +6,11 @@
 RecordingHandler subclass: SendWhileReading
 
   handleConnection: _sock :: Socket state: st :: Object -> HandlerResult =>
-    Timer
-      send: #sendBytes
-      to: self
-      after: 1
+    Timer send: #sendBytes to: self after: 1
     HandlerResult continue: st
 
   handleUserInfo: msg :: Object -> Object =>
-    msg =:= #sendBytes
-      ifTrue: [
-        self socket send: "A"
-        Timer
-          send: #sendBytes
-          to: self
-          after: 1
-      ]
+    msg =:= #sendBytes ifTrue: [
+      self socket send: "A"
+      Timer send: #sendBytes to: self after: 1
+    ]

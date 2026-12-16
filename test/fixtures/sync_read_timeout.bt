@@ -16,6 +16,6 @@ RecordingHandler subclass: SyncReadTimeout
   handleData: _data :: Object socket: sock :: Socket state: st :: Object -> HandlerResult =>
     self note: #ping
     received := sock recv: 0
-    received isError ifTrue: [
-      HandlerResult error: received error state: st
-    ] ifFalse: [HandlerResult continue: st]
+    received isError
+      ifTrue: [HandlerResult error: received error state: st]
+      ifFalse: [HandlerResult continue: st]

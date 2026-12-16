@@ -30,17 +30,15 @@ sealed typed Object subclass: Catalina
   /// The `ServerConfig` options; see `ServerConfig fromOptions:` for one
   /// bullet per key.
   class start: options :: ServerOptions -> Result(ServerSupervisor, Error) =>
-    configured := (Result tryDo: [
-      ServerConfig fromOptions: options
-    ]) mapError: [:e | self asError: e]
+    configured := (Result tryDo: [ServerConfig fromOptions: options]) mapError: [:e |
+      self asError: e
+    ]
     configured isError ifTrue: [^configured]
     config := configured value
     name := Erlang proplists get_value: #name with: config supervisorOptions
     name =:= #undefined
       ifTrue: [
-        (Result tryDo: [
-          ServerSupervisor spawnWith: config
-        ]) mapError: [:e | self asError: e]
+        (Result tryDo: [ServerSupervisor spawnWith: config]) mapError: [:e | self asError: e]
       ]
       // `spawnWith:as:` is declared to answer a `Result` and its error is
       // an `Error`, so the checker needs no `asError:` here.
@@ -53,7 +51,5 @@ sealed typed Object subclass: Catalina
   class asError: exception :: Exception -> Error =>
     exception match: [
       error :: Error -> error;
-      _ -> [
-        Error signal: exception message reason: exception
-      ] on: Error do: [:wrapped | wrapped]
+      _ -> [Error signal: exception message reason: exception] on: Error do: [:wrapped | wrapped]
     ]

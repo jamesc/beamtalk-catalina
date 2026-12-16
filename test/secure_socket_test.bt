@@ -24,23 +24,17 @@ TestCase subclass: SecureSocketTest
   start: handler options: options :: Dictionary -> Integer =>
     tls := (options at: #transport put: SSLTransport)
       at: #transportOptions
-      put: HandlerHarness tlsServerOptions
-        ++ (options at: #transportOptions ifAbsent: [#()])
-    HandlerHarness
-      start: handler
-      options: tls
-      table: self tableName
+      put: HandlerHarness tlsServerOptions ++ (options at: #transportOptions ifAbsent: [#()])
+    HandlerHarness start: handler options: tls table: self tableName
 
   connect: port :: Integer -> Object => self connect: port options: #()
 
   connect: port :: Integer options: extra :: List -> Object =>
     (HandlerHarness tlsConnect: port options: extra) unwrap
 
-  recv: client :: Object -> Object =>
-    HandlerHarness tlsRecv: client within: 3000
+  recv: client :: Object -> Object => HandlerHarness tlsRecv: client within: 3000
 
-  awaitLogged: event -> Boolean =>
-    HandlerHarness await: event in: self tableName
+  awaitLogged: event -> Boolean => HandlerHarness await: event in: self tableName
 
   logged: tag :: Symbol -> Object =>
     entry := HandlerHarness entry: tag in: self tableName
@@ -74,13 +68,12 @@ TestCase subclass: SecureSocketTest
     port := self start: SendfileOnConnect
     client := self connect: port
     received := ""
-    [received size < 9]
-      whileTrue: [
-        chunk := self recv: client
-        (chunk isKindOf: String) ifTrue: [
-          received := received ++ chunk
-        ] ifFalse: [^self fail: "closed early"]
-      ]
+    [received size < 9] whileTrue: [
+      chunk := self recv: client
+      (chunk isKindOf: String)
+        ifTrue: [received := received ++ chunk]
+        ifFalse: [^self fail: "closed early"]
+    ]
     self assert: received equals: "ABCDEFBCD"
     self assert: (self awaitLogged: {#sent, Result ok: 6})
     self assert: (self awaitLogged: {#sent, Result ok: 3})
@@ -91,19 +84,14 @@ TestCase subclass: SecureSocketTest
     size := 4 * 1024 * 1024
     path := File tempDirectory ++ "/catalina_tls_sendfile_" ++ System uniqueId printString
     ((Erlang file) write_file: path with: ((Erlang binary) copy: "x" with: size)) unwrap
-    port := self start: LargeSendfile options: #{
-      #handlerOptions => #{#path => path}
-    }
+    port := self start: LargeSendfile options: #{#handlerOptions => #{#path => path}}
     client := self connect: port
     received := 0
     done := false
-    [done]
-      whileFalse: [
-        chunk := self recv: client
-        (chunk isKindOf: String) ifTrue: [
-          received := received + chunk size
-        ] ifFalse: [done := true]
-      ]
+    [done] whileFalse: [
+      chunk := self recv: client
+      (chunk isKindOf: String) ifTrue: [received := received + chunk size] ifFalse: [done := true]
+    ]
     self assert: received equals: size
     self assert: (self awaitLogged: {#sent, Result ok: size})
     File delete: path
@@ -129,12 +117,7 @@ TestCase subclass: SecureSocketTest
     self assert: (self awaitLogged: {#error, #timeout})
     Timer sleep: 100
     self assert: (HandlerHarness serverIn: self tableName) connectionPids unwrap equals: #()
-    self
-      assert: (TCPTransport
-        recv: client
-        length: 0
-        timeout: 1000) error
-      equals: #closed
+    self assert: (TCPTransport recv: client length: 0 timeout: 1000) error equals: #closed
     (Erlang gen_tcp) close: client
 
   testCompletesHandshakesWithinHandshakeTimeout =>
@@ -145,18 +128,14 @@ TestCase subclass: SecureSocketTest
 
   // ===== server_test.exs: configuration =====
   testDefaultOptionsCanBeOverridden =>
-    port := self start: ReadOpt options: #{
-      #transportOptions => #({#send_timeout, 1230})
-    }
+    port := self start: ReadOpt options: #{#transportOptions => #({#send_timeout, 1230})}
     client := self connect: port
     SSLTransport send: client data: "send_timeout"
     self assert: (self recv: client) equals: "ok"
     self assert: (self awaitLogged: {#opt, Result ok: #({#send_timeout, 1230})})
 
   testHardcodedOptionsCannotBeOverridden =>
-    port := self start: ReadOpt options: #{
-      #transportOptions => #({#mode, #list})
-    }
+    port := self start: ReadOpt options: #{#transportOptions => #({#mode, #list})}
     client := self connect: port
     SSLTransport send: client data: "mode"
     self assert: (self recv: client) equals: "ok"
@@ -183,7 +162,10 @@ TestCase subclass: SecureSocketTest
         #port => 0,
         #handler => RecordingHandler,
         #transport => SSLTransport,
-        #transportOptions => #({#certfile, "test/fixtures/no/cert.pem"}, {#keyfile, "test/fixtures/no/key.pem"})
+        #transportOptions => #(
+          {#certfile, "test/fixtures/no/cert.pem"},
+          {#keyfile, "test/fixtures/no/key.pem"}
+        )
       }
     self assert: result isError
 
@@ -214,11 +196,8 @@ TestCase subclass: SecureSocketTest
     self assert: (result error printString includesSubstring: "certfile")
 
   testFailsToStartWithoutAKeyOrCertificate =>
-    result := Catalina start: #{
-      #port => 0,
-      #handler => RecordingHandler,
-      #transport => SSLTransport
-    }
+    result := Catalina
+      start: #{#port => 0, #handler => RecordingHandler, #transport => SSLTransport}
     self assert: result isError
     self assert: (result error printString includesSubstring: "keyfile")
 
@@ -226,12 +205,12 @@ TestCase subclass: SecureSocketTest
     port := self start: RecordingHandler
     attempt := HandlerHarness
       tlsConnect: port
-      options: #({#ciphers, #(#{
-        #cipher => #rc4_128,
-        #key_exchange => #rsa,
-        #mac => #md5,
-        #prf => #default_prf
-      })})
+      options: #(
+        {
+          #ciphers,
+          #(#{#cipher => #rc4_128, #key_exchange => #rsa, #mac => #md5, #prf => #default_prf})
+        }
+      )
     self assert: attempt isError
     alert := (self logged: #error) match: [
       {#tls_alert, {kind, _description}} -> kind;

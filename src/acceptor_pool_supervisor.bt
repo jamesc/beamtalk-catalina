@@ -21,13 +21,10 @@ typed Supervisor subclass: AcceptorPoolSupervisor
     // `do:`, not `collect:`, over the Interval: its `collect:` block
     // parameter is untyped (BT-4040).
     specs := #()
-    (1 to: config numAcceptors)
-      do: [:i |
-        specs := specs
-          add: (AcceptorSupervisor supervisionSpec withId: i withArgs: #{
-            #id => i,
-            #server => server,
-            #config => config
-          })
-      ]
+    (1 to: config numAcceptors) do: [:i |
+      specs := specs
+        add: (AcceptorSupervisor supervisionSpec
+          withId: i
+          withArgs: #{#id => i, #server => server, #config => config})
+    ]
     specs

@@ -18,8 +18,5 @@ RecordingHandler subclass: SlowUserInfoEscape
 
   sleepThenSend -> Object =>
     Timer sleep: 150
-    Timer
-      send: #sendBytes
-      to: self
-      after: 50
+    Timer send: #sendBytes to: self after: 50
     self handleContinuation: (HandlerResult continue: self userState)

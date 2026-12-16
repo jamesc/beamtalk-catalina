@@ -40,10 +40,7 @@ TestCase subclass: ConnectionTest
     config := ServerConfig fromOptions: #{#handler => EchoHandler}
     connections := ConnectionSupervisor spawnWith: config
     acceptor := (Erlang erlang) spawn: [Timer sleep: 60000]
-    handler := (connections startChild: #{
-      #handlerOptions => #(),
-      #acceptor => acceptor
-    }) unwrap
+    handler := (connections startChild: #{#handlerOptions => #(), #acceptor => acceptor}) unwrap
     self assert: (self isAlive: handler pid)
     (Erlang erlang) exit: acceptor with: #kill
     self waitUntilDead: handler pid
@@ -56,9 +53,8 @@ TestCase subclass: ConnectionTest
   /// Poll for up to 5 s: the machine may be loaded.
   waitUntilDead: pid =>
     deadline := (Erlang erlang monotonic_time: #millisecond) + 5000
-    [
-      (self isAlive: pid) and: [
-        (Erlang erlang monotonic_time: #millisecond) < deadline
+    [(self isAlive: pid) and: [(Erlang erlang monotonic_time: #millisecond) < deadline]]
+      whileTrue: [
+        Timer sleep: 10
       ]
-    ] whileTrue: [Timer sleep: 10]
     nil

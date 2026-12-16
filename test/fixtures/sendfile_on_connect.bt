@@ -5,14 +5,6 @@
 RecordingHandler subclass: SendfileOnConnect
 
   handleConnection: sock :: Socket state: st :: Object -> HandlerResult =>
-    self
-      note: {#sent, sock
-        sendfile: "test/fixtures/sendfile"
-        offset: 0
-        length: 6}
-    self
-      note: {#sent, sock
-        sendfile: "test/fixtures/sendfile"
-        offset: 1
-        length: 3}
+    self note: {#sent, sock sendfile: "test/fixtures/sendfile" offset: 0 length: 6}
+    self note: {#sent, sock sendfile: "test/fixtures/sendfile" offset: 1 length: 3}
     HandlerResult close: st

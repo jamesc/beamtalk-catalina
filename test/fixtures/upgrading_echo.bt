@@ -7,10 +7,7 @@ RecordingHandler subclass: UpgradingEcho
 
   handleConnection: sock :: Socket state: st :: Object -> HandlerResult =>
     sock send: "HELLO"
-    HandlerResult
-      switchTransport: SSLTransport
-      options: self tlsOptions
-      state: st
+    HandlerResult switchTransport: SSLTransport options: self tlsOptions state: st
 
   handleData: data :: Object socket: sock :: Socket state: st :: Object -> HandlerResult =>
     sock send: data

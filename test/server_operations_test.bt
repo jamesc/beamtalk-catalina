@@ -21,16 +21,10 @@ TestCase subclass: ServerOperationsTest
   start: handler -> Integer => self start: handler options: #{}
 
   start: handler options: options :: Dictionary -> Integer =>
-    HandlerHarness
-      start: handler
-      options: options
-      table: self tableName
+    HandlerHarness start: handler options: options table: self tableName
 
   startServer: handler options: options :: Dictionary -> ServerSupervisor =>
-    HandlerHarness
-      startServer: handler
-      options: options
-      table: self tableName
+    HandlerHarness startServer: handler options: options table: self tableName
 
   server -> ServerSupervisor => HandlerHarness serverIn: self tableName
 
@@ -48,8 +42,7 @@ TestCase subclass: ServerOperationsTest
   /// 200 ms or 1000 ms attempt answers `timeout` and only a 5 s one gets the
   /// refusal. So the bound is the platform's, and the answer asserted is
   /// `econnrefused` everywhere.
-  refusalTimeout -> Integer =>
-    HostPlatform isWindows ifTrue: [5000] ifFalse: [200]
+  refusalTimeout -> Integer => HostPlatform isWindows ifTrue: [5000] ifFalse: [200]
 
   /// A connection attempt's result: the socket, or the bare error.
   tryConnect: port :: Integer -> Result =>
@@ -60,17 +53,11 @@ TestCase subclass: ServerOperationsTest
         with: #(#binary, {#active, false})
         with: self refusalTimeout)
 
-  send: data :: String to: client :: Object -> Object =>
-    (Erlang gen_tcp) send: client with: data
+  send: data :: String to: client :: Object -> Object => (Erlang gen_tcp) send: client with: data
 
   recv: client :: Object within: ms :: Integer -> Object =>
-    result := TCPTransport
-      recv: client
-      length: 0
-      timeout: ms
-    result isOk ifTrue: [
-      HandlerHarness textOf: result value
-    ] ifFalse: [result error]
+    result := TCPTransport recv: client length: 0 timeout: ms
+    result isOk ifTrue: [HandlerHarness textOf: result value] ifFalse: [result error]
 
   recv: client :: Object -> Object => self recv: client within: 3000
 
@@ -98,9 +85,7 @@ TestCase subclass: ServerOperationsTest
 
   /// Wait up to three seconds for the server to have `n` connections.
   awaitConnections: n :: Integer -> Boolean =>
-    300 timesRepeat: [
-      self server connectionPids unwrap size =:= n ifFalse: [Timer sleep: 10]
-    ]
+    300 timesRepeat: [self server connectionPids unwrap size =:= n ifFalse: [Timer sleep: 10]]
     self server connectionPids unwrap size =:= n
 
   // ===== connections =====
@@ -115,10 +100,7 @@ TestCase subclass: ServerOperationsTest
     self assert: (self recv: client) equals: "HELLO"
 
   testQueuesConnectionsBeyondNumConnections =>
-    port := self start: EchoHandler options: #{
-      #numAcceptors => 1,
-      #numConnections => 1
-    }
+    port := self start: EchoHandler options: #{#numAcceptors => 1, #numConnections => 1}
     client := self connect: port
     other := self connect: port
     self send: "HELLO" to: client
@@ -132,11 +114,9 @@ TestCase subclass: ServerOperationsTest
     self assert: (self recv: other) equals: "BONJOUR"
 
   testClosesQueuedConnectionsThatNeverGetRoom =>
-    port := self start: EchoHandler options: #{
-      #numAcceptors => 1,
-      #numConnections => 1,
-      #maxConnectionsRetryWait => 100
-    }
+    port := self
+      start: EchoHandler
+      options: #{#numAcceptors => 1, #numConnections => 1, #maxConnectionsRetryWait => 100}
     client := self connect: port
     other := self connect: port
     self send: "HELLO" to: client
@@ -165,9 +145,7 @@ TestCase subclass: ServerOperationsTest
     // recorded now; the wait is on the connections, which the server
     // counts as they start.
     self assert: (self awaitConnections: 2)
-    expected := ((HandlerHarness entries: #pid in: self tableName) collect: [:e |
-      e at: 2
-    ]) asSet
+    expected := ((HandlerHarness entries: #pid in: self tableName) collect: [:e | e at: 2]) asSet
     self assert: self server connectionPids unwrap asSet equals: expected
     (Erlang gen_tcp) close: client
     self assert: (self awaitConnections: 1)
@@ -303,18 +281,15 @@ TestCase subclass: ServerOperationsTest
 
   // ===== configuration (TCP) =====
   testTcpDefaultOptionsCanBeOverridden =>
-    port := self start: ReadOpt options: #{
-      #transportOptions => #({#send_timeout, 1230})
-    }
+    port := self start: ReadOpt options: #{#transportOptions => #({#send_timeout, 1230})}
     client := self connect: port
     self send: "send_timeout" to: client
     self assert: (self recv: client) equals: "ok"
-    self assert: (HandlerHarness await: {#opt, Result ok: #({#send_timeout, 1230})} in: self tableName)
+    self
+      assert: (HandlerHarness await: {#opt, Result ok: #({#send_timeout, 1230})} in: self tableName)
 
   testTcpHardcodedOptionsCannotBeOverridden =>
-    port := self start: ReadOpt options: #{
-      #transportOptions => #({#mode, #list})
-    }
+    port := self start: ReadOpt options: #{#transportOptions => #({#mode, #list})}
     client := self connect: port
     self send: "mode" to: client
     self assert: (self recv: client) equals: "ok"
@@ -331,18 +306,15 @@ TestCase subclass: ServerOperationsTest
     self assert: (self recv: client) equals: "HI"
 
   testTcpDictionaryOptionsMatchTheProplist =>
-    port := self start: ReadOpt options: #{
-      #transportOptions => #{#send_timeout => 1230}
-    }
+    port := self start: ReadOpt options: #{#transportOptions => #{#send_timeout => 1230}}
     client := self connect: port
     self send: "send_timeout" to: client
     self assert: (self recv: client) equals: "ok"
-    self assert: (HandlerHarness await: {#opt, Result ok: #({#send_timeout, 1230})} in: self tableName)
+    self
+      assert: (HandlerHarness await: {#opt, Result ok: #({#send_timeout, 1230})} in: self tableName)
 
   testTcpDictionaryAtomOption =>
-    port := self start: EchoHandler options: #{
-      #transportOptions => #{#inet6 => true}
-    }
+    port := self start: EchoHandler options: #{#transportOptions => #{#inet6 => true}}
     client := ((Erlang gen_tcp)
       connect: {0, 0, 0, 0, 0, 0, 0, 1}
       with: port
@@ -356,9 +328,9 @@ TestCase subclass: ServerOperationsTest
     // default address to the machine's primary interface (10.1.0.109 on
     // windows-latest), not the wildcard, so a client on 127.0.0.1 never
     // connects. The option still goes through the `socket` backend.
-    port := self start: EchoHandler options: #{
-      #transportOptions => #({#inet_backend, #socket}, {#ip, {127, 0, 0, 1}})
-    }
+    port := self
+      start: EchoHandler
+      options: #{#transportOptions => #({#inet_backend, #socket}, {#ip, {127, 0, 0, 1}})}
     client := self connect: port
     self send: "HI" to: client
     self assert: (self recv: client) equals: "HI"
@@ -367,22 +339,19 @@ TestCase subclass: ServerOperationsTest
     path := File tempDirectory ++ "/catalina_uds_" ++ System uniqueId printString ++ ".sock"
     // `gen_tcp` has no AF_UNIX on Windows: the start fails cleanly with the
     // documented reason, `eafnosupport`.
-    HostPlatform isWindows
-      ifTrue: [
-        started := Catalina
-          start: #{
-            #port => 0,
-            #handler => EchoHandler,
-            #numAcceptors => 1,
-            #transportOptions => #({#ip, {#local, path}})
-          }
-        self assert: started isError
-        self assert: (started error printString includesSubstring: "eafnosupport")
-        ^nil
-      ]
-    self startServer: EchoHandler options: #{
-      #transportOptions => #({#ip, {#local, path}})
-    }
+    HostPlatform isWindows ifTrue: [
+      started := Catalina
+        start: #{
+          #port => 0,
+          #handler => EchoHandler,
+          #numAcceptors => 1,
+          #transportOptions => #({#ip, {#local, path}})
+        }
+      self assert: started isError
+      self assert: (started error printString includesSubstring: "eafnosupport")
+      ^nil
+    ]
+    self startServer: EchoHandler options: #{#transportOptions => #({#ip, {#local, path}})}
     client := ((Erlang gen_tcp)
       connect: {#local, (Binary fromIolist: path)}
       with: 0

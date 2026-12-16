@@ -12,10 +12,10 @@ sealed typed Object subclass: HandlerHarness
   /// names one), merging `options` into the
   /// server options and `#table => name` into `handlerOptions`, and answer
   /// it. `stopAll:` stops it with the test's other servers.
-  class startServer: handler :: Handler class options: options :: Dictionary table: name :: Symbol -> ServerSupervisor =>
-    withPort := (options includesKey: #port) ifTrue: [
-      options
-    ] ifFalse: [options at: #port put: 0]
+  class startServer: handler :: Handler class
+    options: options :: Dictionary
+    table: name :: Symbol -> ServerSupervisor =>
+    withPort := (options includesKey: #port) ifTrue: [options] ifFalse: [options at: #port put: 0]
     all := (withPort at: #handler put: handler) at: #numAcceptors put: 1
     handlerOptions :: Dictionary := all at: #handlerOptions ifAbsent: [#{}]
     all := all at: #handlerOptions put: (handlerOptions at: #table put: name)
@@ -26,42 +26,33 @@ sealed typed Object subclass: HandlerHarness
 
   /// Start a server as `startServer:` does, and answer its port. Only for
   /// IP servers: a Unix domain socket server has no port.
-  class start: handler :: Handler class options: options :: Dictionary table: name :: Symbol -> Integer =>
-    srv := self
-      startServer: handler
-      options: options
-      table: name
+  class start: handler :: Handler class
+    options: options :: Dictionary
+    table: name :: Symbol -> Integer =>
+    srv := self startServer: handler options: options table: name
     port :: Integer := srv listenerInfo unwrap at: 2
     port
 
   /// The server started last.
-  class serverIn: name :: Symbol -> ServerSupervisor =>
-    ((Ets named: name) at: #servers) last
+  class serverIn: name :: Symbol -> ServerSupervisor => ((Ets named: name) at: #servers) last
 
   /// Stop every server still running.
   class stopAll: name :: Symbol -> Nil =>
-    servers :: List(ServerSupervisor) := (Ets named: name) at: #servers ifAbsent: [
-      #()
-    ]
+    servers :: List(ServerSupervisor) := (Ets named: name) at: #servers ifAbsent: [#()]
     servers do: [:srv | srv isAlive ifTrue: [srv stop]]
     nil
 
   /// The events logged so far.
-  class logIn: name :: Symbol -> List(Object) =>
-    (Ets named: name) at: #log ifAbsent: [#()]
+  class logIn: name :: Symbol -> List(Object) => (Ets named: name) at: #log ifAbsent: [#()]
 
   /// Wait up to three seconds for `event` to be logged.
   class await: event :: Object in: name :: Symbol -> Boolean =>
-    300 timesRepeat: [
-      ((self logIn: name) includes: event) ifFalse: [Timer sleep: 10]
-    ]
+    300 timesRepeat: [((self logIn: name) includes: event) ifFalse: [Timer sleep: 10]]
     (self logIn: name) includes: event
 
   /// The first logged `{tag, ...}` tuple, waiting up to three seconds for one.
   class entry: tag :: Symbol in: name :: Symbol -> Tuple | Nil =>
-    300 timesRepeat: [
-      (self findEntry: tag in: name) isNil ifTrue: [Timer sleep: 10]
-    ]
+    300 timesRepeat: [(self findEntry: tag in: name) isNil ifTrue: [Timer sleep: 10]]
     self findEntry: tag in: name
 
   class findEntry: tag :: Symbol in: name :: Symbol -> Tuple | Nil =>
@@ -77,7 +68,11 @@ sealed typed Object subclass: HandlerHarness
   /// The server's options for `SSLTransport` with the test certificate,
   /// preferring the ALPN protocol "foo".
   class tlsServerOptions -> List =>
-    #({#certfile, "test/fixtures/cert.pem"}, {#keyfile, "test/fixtures/key.pem"}, {#alpn_preferred_protocols, #("foo")})
+    #(
+      {#certfile, "test/fixtures/cert.pem"},
+      {#keyfile, "test/fixtures/key.pem"},
+      {#alpn_preferred_protocols, #("foo")}
+    )
 
   /// A verifying client: it trusts the test CA.
   class tlsClientOptions -> List =>
@@ -105,10 +100,7 @@ sealed typed Object subclass: HandlerHarness
 
   /// The next data on a TLS client within `ms`, or the bare error.
   class tlsRecv: client :: Object within: ms :: Integer -> Object =>
-    result := SSLTransport
-      recv: client
-      length: 0
-      timeout: ms
+    result := SSLTransport recv: client length: 0 timeout: ms
     result isOk ifTrue: [self textOf: result value] ifFalse: [result error]
 
   /// Socket bytes as text (BT-4172): the fixtures' data is trusted ASCII

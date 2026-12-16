@@ -22,10 +22,7 @@ TestCase subclass: HandlerTest
   start: handler -> Integer => self start: handler options: #{}
 
   start: handler options: options :: Dictionary -> Integer =>
-    HandlerHarness
-      start: handler
-      options: options
-      table: self tableName
+    HandlerHarness start: handler options: options table: self tableName
 
   /// The server the test started last.
   server => HandlerHarness serverIn: self tableName
@@ -37,18 +34,12 @@ TestCase subclass: HandlerTest
       with: #(#binary, {#active, false})
       with: 1000) unwrap
 
-  send: data :: String to: client :: Object =>
-    (Erlang gen_tcp) send: client with: data
+  send: data :: String to: client :: Object => (Erlang gen_tcp) send: client with: data
 
   /// The next data on `client` within `ms`, or the bare error.
   recv: client :: Object within: ms :: Integer -> Object =>
-    result := TCPTransport
-      recv: client
-      length: 0
-      timeout: ms
-    result isOk ifTrue: [
-      HandlerHarness textOf: result value
-    ] ifFalse: [result error]
+    result := TCPTransport recv: client length: 0 timeout: ms
+    result isOk ifTrue: [HandlerHarness textOf: result value] ifFalse: [result error]
 
   // Generous, as the machine may be loaded; it only waits when nothing comes.
   recv: client :: Object -> Object => self recv: client within: 3000
@@ -58,8 +49,7 @@ TestCase subclass: HandlerTest
   log -> List => HandlerHarness logIn: self tableName
 
   /// Wait up to three seconds for `event` to be logged.
-  awaitLogged: event -> Boolean =>
-    HandlerHarness await: event in: self tableName
+  awaitLogged: event -> Boolean => HandlerHarness await: event in: self tableName
 
   /// The logged exit reason, waiting up to three seconds for it.
   exitReason -> Object =>
@@ -70,16 +60,11 @@ TestCase subclass: HandlerTest
 
   // ===== state passing =====
   testTakesHandlerOptionsAsInitialStateAndPreservesIt =>
-    port := self start: StatePasser options: #{
-      #handlerOptions => #{#greeting => #hello}
-    }
+    port := self start: StatePasser options: #{#handlerOptions => #{#greeting => #hello}}
     client := self connect: port
     self send: "ping" to: client
     (Erlang gen_tcp) close: client
-    self assert: (self awaitLogged: {#close, #{
-      #greeting => #hello,
-      #table => self tableName
-    }})
+    self assert: (self awaitLogged: {#close, #{#greeting => #hello, #table => self tableName}})
 
   testHandlerStateHasNoShapeToGetWrong =>
     // "it should complain loudly if a handle_info callback returns the wrong
@@ -117,9 +102,7 @@ TestCase subclass: HandlerTest
     self assert: self exitReason equals: #nope
 
   testConnectionTerminatesSilentlyOnErrorWhenConfigured =>
-    port := self start: ErrorOnConnect options: #{
-      #silentTerminateOnError => true
-    }
+    port := self start: ErrorOnConnect options: #{#silentTerminateOnError => true}
     client := self connect: port
     self assert: (self recv: client) equals: #closed
     self assert: (self awaitLogged: {#error, #nope})
@@ -133,16 +116,13 @@ TestCase subclass: HandlerTest
     self assert: (self awaitRaised: "nope")
 
   testRaiseIsNotSilentEvenWhenConfigured =>
-    port := self start: RaiseOnConnect options: #{
-      #silentTerminateOnError => true
-    }
+    port := self start: RaiseOnConnect options: #{#silentTerminateOnError => true}
     client := self connect: port
     self assert: (self recv: client) equals: #closed
     self assert: (self awaitRaised: "nope")
     self deny: (self isShutdown: self exitReason)
 
-  isShutdown: reason -> Boolean =>
-    (reason isKindOf: Tuple) and: [(reason at: 1) =:= #shutdown]
+  isShutdown: reason -> Boolean => (reason isKindOf: Tuple) and: [(reason at: 1) =:= #shutdown]
 
   /// Wait for `handleError:` to get the raised error with `message`.
   awaitRaised: message :: String -> Boolean =>
@@ -150,12 +130,11 @@ TestCase subclass: HandlerTest
     self raisedWith: message
 
   raisedWith: message :: String -> Boolean =>
-    self log
-      anySatisfy: [:e |
-        ((e isKindOf: Tuple) and: [
-          (e at: 1) =:= #error
-        ]) and: [(e at: 2) printString includesSubstring: message]
+    self log anySatisfy: [:e |
+      ((e isKindOf: Tuple) and: [(e at: 1) =:= #error]) and: [
+        (e at: 2) printString includesSubstring: message
       ]
+    ]
 
   // ===== upgrade =====
   testUpgradeErrorsCallHandleError =>
@@ -257,11 +236,10 @@ TestCase subclass: HandlerTest
     port := self start: EchoWithTimeout options: #{#readTimeout => 1000}
     client := self connect: port
     started := self millis
-    [self millis - started < 1200]
-      whileTrue: [
-        self send: "ping" to: client
-        self assert: (self recv: client) equals: "ping"
-      ]
+    [self millis - started < 1200] whileTrue: [
+      self send: "ping" to: client
+      self assert: (self recv: client) equals: "ping"
+    ]
     self assert: (self recv: client within: 10) equals: #timeout
     self deny: (self log includes: #timeout)
 
@@ -315,16 +293,10 @@ TestCase subclass: HandlerTest
     client := self connect: port
     received := 0
     done := false
-    [done]
-      whileFalse: [
-        chunk := TCPTransport
-          recv: client
-          length: 0
-          timeout: 1000
-        chunk isOk ifTrue: [
-          received := received + chunk value size
-        ] ifFalse: [done := true]
-      ]
+    [done] whileFalse: [
+      chunk := TCPTransport recv: client length: 0 timeout: 1000
+      chunk isOk ifTrue: [received := received + chunk value size] ifFalse: [done := true]
+    ]
     // About one byte per millisecond until the 500 ms read timeout closes
     // the connection (fewer on a loaded machine): the sends did not keep
     // it open.
@@ -360,11 +332,10 @@ TestCase subclass: HandlerTest
     port := self start: EchoWithTimeout options: #{#readTimeout => 400}
     client := self connect: port
     started := self millis
-    [self millis - started < 900]
-      whileTrue: [
-        self send: "ping" to: client
-        self assert: (self recv: client) equals: "ping"
-      ]
+    [self millis - started < 900] whileTrue: [
+      self send: "ping" to: client
+      self assert: (self recv: client) equals: "ping"
+    ]
     self assert: (self recv: client) equals: #closed
     self assert: (self awaitLogged: #timeout)
 

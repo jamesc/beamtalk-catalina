@@ -44,8 +44,7 @@ typed Actor subclass: Listener
 
   /// Which listen socket (1-based) acceptor `id` uses: `(id - 1) rem n + 1`,
   /// as Ranch and Thousand Island distribute them.
-  class sealed socketIndexFor: id :: Integer count: n :: Integer -> Integer =>
-    (id - 1) % n + 1
+  class sealed socketIndexFor: id :: Integer count: n :: Integer -> Integer => (id - 1) % n + 1
 
   /// Whether this runs on Windows, which has no `SO_REUSEPORT`.
   class sealed isWindows -> Boolean =>
@@ -74,11 +73,10 @@ typed Actor subclass: Listener
   /// listener that is about to close: some kernels (macOS) then reset that
   /// connection (`econnreset`) instead of refusing it (`econnrefused`).
   terminate: _reason :: Object -> Nil =>
-    (self hasField: #sockets)
-      ifTrue: [
-        transport := self.config transport
-        self.sockets do: [:s | transport close: s]
-      ]
+    (self hasField: #sockets) ifTrue: [
+      transport := self.config transport
+      self.sockets do: [:s | transport close: s]
+    ]
     (self hasField: #span) ifTrue: [self.span stop]
     nil
 
@@ -88,21 +86,18 @@ typed Actor subclass: Listener
     // lacks: there, binding the port again either fails (`eaddrinuse`,
     // `eacces`) or succeeds without sharing the load, depending on the
     // port. So it fails up front and the same way every time.
-    (self.config numListenSockets > 1 and: [
-      Listener isWindows
-    ]) ifTrue: [^self failWith: #enotsup]
+    (self.config numListenSockets > 1 and: [Listener isWindows]) ifTrue: [^self failWith: #enotsup]
     transport := self.config transport
     first := transport listen: self.config port options: self.config transportOptions
     first isError ifTrue: [^self failWith: first error]
     opened :: List(Port | Tuple) := #() add: first value
     info := transport sockname: first value
-    info isError
-      ifTrue: [
-        // Sockets are closed here, not in a helper: a List of ports is bound
-        // to this process and is not passed in a message, even to self.
-        opened do: [:s | transport close: s]
-        ^self failWith: info error
-      ]
+    info isError ifTrue: [
+      // Sockets are closed here, not in a helper: a List of ports is bound
+      // to this process and is not passed in a message, even to self.
+      opened do: [:s | transport close: s]
+      ^self failWith: info error
+    ]
     local :: SocketAddress := info value
     {localAddress, localPort} := local
     port := self bindPort: local
@@ -110,11 +105,10 @@ typed Actor subclass: Listener
       to: self.config numListenSockets
       do: [:_i |
         next := transport listen: port options: self.config transportOptions
-        next isError
-          ifTrue: [
-            opened do: [:s | transport close: s]
-            ^self failWith: next error
-          ]
+        next isError ifTrue: [
+          opened do: [:s | transport close: s]
+          ^self failWith: next error
+        ]
         opened := opened add: next value
       ]
     self.sockets := opened
@@ -134,11 +128,9 @@ typed Actor subclass: Listener
   /// The port further sockets bind to: the one the OS gave the first
   /// socket, or the configured one for a non-IP (Unix domain) socket.
   bindPort: info :: Tuple -> Integer =>
-    (((info isKindOf: Tuple) and: [
-      info size =:= 2
-    ]) and: [
-      (info at: 2) isKindOf: Integer
-    ]) ifTrue: [info at: 2] ifFalse: [self.config port]
+    (((info isKindOf: Tuple) and: [info size =:= 2]) and: [(info at: 2) isKindOf: Integer])
+      ifTrue: [info at: 2]
+      ifFalse: [self.config port]
 
   /// Fail the start with the transport's reason.
   failWith: reason :: Object -> Nil =>

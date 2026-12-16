@@ -18,11 +18,6 @@ RecordingHandler subclass: LocalPingHandler
     self note: #ping
     HandlerResult continue: st
 
-  handleUserInfo: msg :: Object -> Object =>
-    msg =:= #localPing ifTrue: [self scheduleLocalPing]
+  handleUserInfo: msg :: Object -> Object => msg =:= #localPing ifTrue: [self scheduleLocalPing]
 
-  scheduleLocalPing -> Object =>
-    Timer
-      send: #localPing
-      to: self
-      after: 10
+  scheduleLocalPing -> Object => Timer send: #localPing to: self after: 10

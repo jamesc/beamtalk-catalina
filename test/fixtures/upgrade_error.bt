@@ -7,7 +7,4 @@ RecordingHandler subclass: UpgradeError
 
   handleConnection: sock :: Socket state: st :: Object -> HandlerResult =>
     sock send: "HELLO"
-    HandlerResult
-      switchTransport: TCPTransport
-      options: #()
-      state: st
+    HandlerResult switchTransport: TCPTransport options: #() state: st

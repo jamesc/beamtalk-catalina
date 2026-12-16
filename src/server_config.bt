@@ -59,22 +59,38 @@ sealed typed Value subclass: ServerConfig
   /// - `options` (ServerOptions) — the server options, one entry per key below.
   ///
   /// ## Options
-  /// - `#handler` (Handler class, required) — the handler class started per connection; see `Handler`.
+  /// - `#handler` (Handler class, required) — the handler class started per connection; see
+  ///   `Handler`.
   /// - `#port` (Integer, default `4000`) — the port to listen on.
-  /// - `#transport` (Dynamic, default `TCPTransport`) — the transport class; any class conforming to `Transport`.
-  /// - `#transportOptions` (Dictionary or List, default `#()`) — listen options for `gen_tcp:listen/2` or `ssl:listen/2`; a Dictionary becomes a proplist once, a List passes through raw; see `TransportOptions`.
-  /// - `#handlerOptions` (Object, default `#()`) — the first user state of each handler; see `Handler`.
+  /// - `#transport` (Dynamic, default `TCPTransport`) — the transport class; any class conforming
+  ///   to `Transport`.
+  /// - `#transportOptions` (Dictionary or List, default `#()`) — listen options for
+  ///   `gen_tcp:listen/2` or `ssl:listen/2`; a Dictionary becomes a proplist once, a List passes
+  ///   through raw; see `TransportOptions`.
+  /// - `#handlerOptions` (Object, default `#()`) — the first user state of each handler; see
+  ///   `Handler`.
   /// - `#genServerOptions` (List, default `#()`) — accepted and stored; no engine reads it yet.
-  /// - `#supervisorOptions` (Dictionary or List, default `#()`) — supervisor start options; a `{#name, n}` entry registers the server (see `Catalina`); a Dictionary becomes a proplist once, a List passes through raw.
+  /// - `#supervisorOptions` (Dictionary or List, default `#()`) — supervisor start options; a
+  ///   `{#name, n}` entry registers the server (see `Catalina`); a Dictionary becomes a proplist
+  ///   once, a List passes through raw.
   /// - `#numAcceptors` (Integer, default `100`) — acceptor processes waiting on the listen sockets.
-  /// - `#numListenSockets` (Integer, default `1`) — listen sockets; more than one needs `reuseport` or `reuseport_lb` in `transportOptions`, and is not supported on Windows (the start fails with `enotsup`).
-  /// - `#numConnections` (Integer | `#infinity`, default `16384`) — most handler processes at once per acceptor.
-  /// - `#maxConnectionsRetryCount` (Integer, default `5`) — times a handler start is retried while the connection supervisor is full.
-  /// - `#maxConnectionsRetryWait` (Integer, default `1000`) — milliseconds between handler start retries.
-  /// - `#readTimeout` (Integer | `#infinity`, default `60000`) — milliseconds to wait for the next bytes; see `HandlerConfig`.
-  /// - `#handshakeTimeout` (Integer | `#infinity`, default `5000`) — milliseconds for the transport handshake.
-  /// - `#shutdownTimeout` (Integer | `#infinity`, default `15000`) — milliseconds each handler gets to stop.
-  /// - `#silentTerminateOnError` (Boolean, default `false`) — don't log handler errors as crashes; see `Handler`.
+  /// - `#numListenSockets` (Integer, default `1`) — listen sockets; more than one needs `reuseport`
+  ///   or `reuseport_lb` in `transportOptions`, and is not supported on Windows (the start fails
+  ///   with `enotsup`).
+  /// - `#numConnections` (Integer | `#infinity`, default `16384`) — most handler processes at once
+  ///   per acceptor.
+  /// - `#maxConnectionsRetryCount` (Integer, default `5`) — times a handler start is retried while
+  ///   the connection supervisor is full.
+  /// - `#maxConnectionsRetryWait` (Integer, default `1000`) — milliseconds between handler start
+  ///   retries.
+  /// - `#readTimeout` (Integer | `#infinity`, default `60000`) — milliseconds to wait for the next
+  ///   bytes; see `HandlerConfig`.
+  /// - `#handshakeTimeout` (Integer | `#infinity`, default `5000`) — milliseconds for the transport
+  ///   handshake.
+  /// - `#shutdownTimeout` (Integer | `#infinity`, default `15000`) — milliseconds each handler gets
+  ///   to stop.
+  /// - `#silentTerminateOnError` (Boolean, default `false`) — don't log handler errors as crashes;
+  ///   see `Handler`.
   ///
   /// ## Examples
   /// ```beamtalk
@@ -99,12 +115,9 @@ sealed typed Value subclass: ServerConfig
   /// `struct!/2` reports it.
   class validateKeys: options :: ServerOptions -> Nil =>
     known := self optionNames
-    options keys
-      do: [:key |
-        (known includes: key) ifFalse: [
-          Error signal: "Unknown server option: " ++ key printString
-        ]
-      ]
+    options keys do: [:key |
+      (known includes: key) ifFalse: [Error signal: "Unknown server option: " ++ key printString]
+    ]
     nil
 
   /// The `gen_tcp` and `ssl` listen options that are a bare atom rather
@@ -117,25 +130,19 @@ sealed typed Value subclass: ServerConfig
     #(#transportOptions, #supervisorOptions)
       inject: options
       into: [:acc :name |
-        (options includesKey: name) ifTrue: [
-          acc at: name put: (self proplist: (options at: name) named: name)
-        ] ifFalse: [acc]
+        (options includesKey: name)
+          ifTrue: [acc at: name put: (self proplist: (options at: name) named: name)]
+          ifFalse: [acc]
       ]
 
   class proplist: value :: Object named: name :: Symbol -> List(Symbol | Tuple) =>
     (value isKindOf: List) ifTrue: [^value]
-    (value isKindOf: Dictionary)
-      ifFalse: [
-        Error signal: "{name} must be a Dictionary or a List, got: {value printString}"
-      ]
+    (value isKindOf: Dictionary) ifFalse: [
+      Error signal: "{name} must be a Dictionary or a List, got: {value printString}"
+    ]
     value keys
       inject: #()
-      into: [:acc :key |
-        acc ++ (self
-          entry: key
-          value: (value at: key)
-          named: name)
-      ]
+      into: [:acc :key | acc ++ (self entry: key value: (value at: key) named: name)]
 
   /// The proplist entries for one Dictionary entry: none, a bare atom, or
   /// a `{key, value}` pair.
@@ -149,30 +156,22 @@ sealed typed Value subclass: ServerConfig
     Error signal: "{name} option {key printString} must be true or false, got: {value printString}"
 
   class validateHandler: config :: ServerConfig -> Nil =>
-    config handler isNil ifTrue: [
-      Error signal: "No handler defined in server configuration"
-    ]
+    config handler isNil ifTrue: [Error signal: "No handler defined in server configuration"]
     nil
 
   class validateNumSockets: config :: ServerConfig -> Nil =>
-    config numListenSockets > config numAcceptors
-      ifTrue: [
-        Error signal: "numListenSockets ({config numListenSockets}) must be less than or equal to numAcceptors ({config numAcceptors})"
-      ]
+    config numListenSockets > config numAcceptors ifTrue: [
+      Error
+        signal: "numListenSockets ({config numListenSockets}) must be less than or equal to numAcceptors ({config numAcceptors})"
+    ]
     nil
 
   class validateReuseport: config :: ServerConfig -> Nil =>
     opts := config transportOptions
-    reuseport := (Erlang proplists
-      get_value: #reuseport
-      with: opts
-      with: false) =:= true
-    reuseportLb := (Erlang proplists
-      get_value: #reuseport_lb
-      with: opts
-      with: false) =:= true
-    (config numListenSockets <= 1 or: [reuseport or: [reuseportLb]])
-      ifFalse: [
-        Error signal: "reuseport or reuseport_lb must be set in transportOptions when numListenSockets > 1"
-      ]
+    reuseport := (Erlang proplists get_value: #reuseport with: opts with: false) =:= true
+    reuseportLb := (Erlang proplists get_value: #reuseport_lb with: opts with: false) =:= true
+    (config numListenSockets <= 1 or: [reuseport or: [reuseportLb]]) ifFalse: [
+      Error
+        signal: "reuseport or reuseport_lb must be set in transportOptions when numListenSockets > 1"
+    ]
     nil
