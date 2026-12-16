@@ -55,9 +55,9 @@ sealed typed Value subclass: CatalinaTelemetry
 
   /// Emit `[catalina, span, name]`.
   class emit: span :: Symbol
-    name: name :: Symbol
-    measurements: measurements :: Dictionary(Symbol, Object)
-    metadata: metadata :: Dictionary(Symbol, Object) -> Nil =>
+      name: name :: Symbol
+      measurements: measurements :: Dictionary(Symbol, Object)
+      metadata: metadata :: Dictionary(Symbol, Object) -> Nil =>
     Telemetry
       execute: ((#(#catalina) add: span) add: name)
       measurements: measurements
@@ -67,8 +67,8 @@ sealed typed Value subclass: CatalinaTelemetry
   /// may supply `#monotonic_time` and `#system_time`; otherwise they are
   /// now. `metadata` should name the `#handler`.
   class startSpan: name :: Symbol
-    measurements: measurements :: Dictionary(Symbol, Object)
-    metadata: metadata :: Dictionary(Symbol, Object) -> CatalinaTelemetry =>
+      measurements: measurements :: Dictionary(Symbol, Object)
+      metadata: metadata :: Dictionary(Symbol, Object) -> CatalinaTelemetry =>
     timed := (measurements includesKey: #monotonic_time)
       ifTrue: [measurements]
       ifFalse: [measurements at: #monotonic_time put: self monotonicTime]
@@ -91,7 +91,8 @@ sealed typed Value subclass: CatalinaTelemetry
 
   /// Whether a handler is attached to any `[catalina, connection, ...]`
   /// event. Asked once per connection, when it opens.
-  class connectionsTraced -> Boolean => Telemetry hasHandlers: #(#catalina, #connection)
+  class connectionsTraced -> Boolean =>
+    Telemetry hasHandlers: #(#catalina, #connection)
 
   /// A silent span named `name`: a child of `parent` (its context and
   /// handler) that emits nothing, for a span nobody listens to.
@@ -107,14 +108,15 @@ sealed typed Value subclass: CatalinaTelemetry
 
   /// Start a child span of this one (`start_child_span/4`).
   startChild: name :: Symbol
-    measurements: measurements :: Dictionary(Symbol, Object)
-    metadata: metadata :: Dictionary(Symbol, Object) -> CatalinaTelemetry =>
+      measurements: measurements :: Dictionary(Symbol, Object)
+      metadata: metadata :: Dictionary(Symbol, Object) -> CatalinaTelemetry =>
     CatalinaTelemetry
       startSpan: name
       measurements: measurements
       metadata: ((metadata at: #parent_telemetry_span_context put: self.telemetrySpanContext)
         at: #handler
-        put: self.handler)
+        put: self.handler
+      )
 
   /// Start a child span with no extra measurements or metadata.
   startChild: name :: Symbol -> CatalinaTelemetry =>
@@ -126,7 +128,7 @@ sealed typed Value subclass: CatalinaTelemetry
   /// Emit `stop` with `#duration`, unless an `exception` already ended the
   /// span in this process. Answers the span, as every event method does.
   stopWith: measurements :: Dictionary(Symbol, Object)
-    metadata: metadata :: Dictionary(Symbol, Object) -> CatalinaTelemetry =>
+      metadata: metadata :: Dictionary(Symbol, Object) -> CatalinaTelemetry =>
     self.enabled ifFalse: [^self]
     // The marker is in the process dictionary, not in the span or a
     // handler field: `exception` is emitted just before a re-raise, and
@@ -134,24 +136,26 @@ sealed typed Value subclass: CatalinaTelemetry
     // Thousand Island's `exception_marker` works the same way.
     (Erlang erlang erase: self exceptionMarker) =:= true ifTrue: [^self]
     // The `#monotonic_time` measurement is an Integer when present.
-    now :: Integer := (measurements at: #monotonic_time ifAbsent: [nil]) ifNil: [
-      CatalinaTelemetry monotonicTime
-    ]
+    now :: Integer := (measurements at: #monotonic_time ifAbsent: [nil])
+      ifNil: [CatalinaTelemetry monotonicTime]
     timed := (measurements at: #monotonic_time put: now) at: #duration put: now - self.startTime
     self untimedEvent: #stop measurements: timed metadata: (self.startMetadata merge: metadata)
 
   /// Emit `exception` (once per span and process) with `#duration`, `kind`,
   /// `reason` and `stacktrace`.
   exceptionKind: kind :: Symbol
-    reason: reason :: Object
-    stacktrace: stacktrace :: Object -> CatalinaTelemetry =>
+      reason: reason :: Object
+      stacktrace: stacktrace :: Object -> CatalinaTelemetry =>
     self.enabled ifFalse: [^self]
     // In the process dictionary because the caller re-raises next, which
     // discards any state written now (see `stopWith:metadata:`).
     (Erlang erlang put: self exceptionMarker with: true) =:= true ifTrue: [^self]
     now := CatalinaTelemetry monotonicTime
-    metadata := self.startMetadata
-      merge: #{#kind => kind, #reason => reason, #stacktrace => stacktrace}
+    metadata := self.startMetadata merge: #{
+      #kind => kind,
+      #reason => reason,
+      #stacktrace => stacktrace
+    }
     self
       untimedEvent: #exception
       measurements: #{#monotonic_time => now, #duration => now - self.startTime}
@@ -159,8 +163,8 @@ sealed typed Value subclass: CatalinaTelemetry
 
   /// An event that adds `#monotonic_time` (`span_event/4`).
   event: name :: Symbol
-    measurements: measurements :: Dictionary(Symbol, Object)
-    metadata: metadata :: Dictionary(Symbol, Object) -> CatalinaTelemetry =>
+      measurements: measurements :: Dictionary(Symbol, Object)
+      metadata: metadata :: Dictionary(Symbol, Object) -> CatalinaTelemetry =>
     self.enabled ifFalse: [^self]
     timed := (measurements includesKey: #monotonic_time)
       ifTrue: [measurements]
@@ -170,8 +174,8 @@ sealed typed Value subclass: CatalinaTelemetry
   /// An event with the span's context and handler in its metadata
   /// (`untimed_span_event/4`).
   untimedEvent: name :: Symbol
-    measurements: measurements :: Dictionary(Symbol, Object)
-    metadata: metadata :: Dictionary(Symbol, Object) -> CatalinaTelemetry =>
+      measurements: measurements :: Dictionary(Symbol, Object)
+      metadata: metadata :: Dictionary(Symbol, Object) -> CatalinaTelemetry =>
     self.enabled ifFalse: [^self]
     CatalinaTelemetry
       emit: self.spanName

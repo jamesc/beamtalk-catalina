@@ -28,11 +28,11 @@ sealed typed Object subclass: TCPTransport
 
   /// Open a listen socket with the resolved options.
   class listen: port :: Integer
-    options: userOptions :: List(Symbol | Tuple) -> Result(Port | Tuple, Object) =>
-    TransportResult
-      bare: ((Erlang gen_tcp)
-        listen: port
-        with: (TransportOptions unwrapStrings: (self listenOptions: userOptions)))
+      options: userOptions :: List(Symbol | Tuple) -> Result(Port | Tuple, Object) =>
+    TransportResult bare: ((Erlang gen_tcp)
+      listen: port
+      with: (TransportOptions unwrapStrings: (self listenOptions: userOptions))
+    )
 
   /// The options `listen:options:` passes to `gen_tcp:listen/2`: the
   /// resolved options with `inet_backend`, which must come first, moved to
@@ -66,8 +66,8 @@ sealed typed Object subclass: TCPTransport
 
   /// Read up to `length` bytes (0: whatever is available).
   class recv: socket :: Object
-    length: length :: Integer
-    timeout: timeout :: Object -> Result(Binary, Object) =>
+      length: length :: Integer
+      timeout: timeout :: Object -> Result(Binary, Object) =>
     TransportResult bare: ((Erlang gen_tcp) recv: socket with: length with: timeout)
 
   /// Send a String or iodata.
@@ -76,9 +76,9 @@ sealed typed Object subclass: TCPTransport
 
   /// Send part of a file with `file:sendfile/5`, closing the file afterwards.
   class sendfile: socket :: Object
-    filename: filename :: String
-    offset: offset :: Integer
-    length: length :: Integer -> Result(Integer, Object) =>
+      filename: filename :: String
+      offset: offset :: Integer
+      length: length :: Integer -> Result(Integer, Object) =>
     opened := TransportResult bare: ((Erlang file) open: filename with: #(#read, #raw, #binary))
     opened isError ifTrue: [^opened]
     fd := opened value
@@ -86,13 +86,11 @@ sealed typed Object subclass: TCPTransport
       TransportResult
         bare: ((Erlang file) sendfile: fd with: socket with: offset with: length with: #())
     ]
-      ensure: [
-        (Erlang file) close: fd
-      ]
+      ensure: [(Erlang file) close: fd]
 
   /// Read socket options (`inet:getopts/2`).
   class getopts: socket :: Object
-    options: options :: List(Symbol | Tuple) -> Result(List(Symbol | Tuple), Object) =>
+      options: options :: List(Symbol | Tuple) -> Result(List(Symbol | Tuple), Object) =>
     TransportResult bare: ((Erlang inet) getopts: socket with: options)
 
   /// Set socket options (`inet:setopts/2`).
@@ -116,7 +114,8 @@ sealed typed Object subclass: TCPTransport
     TransportResult bare: ((Erlang inet) peername: socket)
 
   /// Clear TCP has no peer certificate.
-  class peercert: _socket :: Object -> Result(Binary, Object) => Result error: #not_secure
+  class peercert: _socket :: Object -> Result(Binary, Object) =>
+    Result error: #not_secure
 
   /// Clear TCP is not secure.
   class isSecure -> Boolean => false

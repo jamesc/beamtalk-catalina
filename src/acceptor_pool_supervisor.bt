@@ -22,9 +22,9 @@ typed Supervisor subclass: AcceptorPoolSupervisor
     // parameter is untyped (BT-4040).
     specs := #()
     (1 to: config numAcceptors) do: [:i |
-      specs := specs
-        add: (AcceptorSupervisor supervisionSpec
-          withId: i
-          withArgs: #{#id => i, #server => server, #config => config})
+      specs := specs add: (AcceptorSupervisor supervisionSpec
+        withId: i
+        withArgs: #{#id => i, #server => server, #config => config}
+      )
     ]
     specs

@@ -32,10 +32,12 @@
 sealed typed Object subclass: SSLTransport
 
   /// Options any one of which supplies the private key.
-  class keyOptions -> List(Symbol) => #(#certs_keys, #keyfile, #key, #sni_hosts, #sni_fun)
+  class keyOptions -> List(Symbol) =>
+    #(#certs_keys, #keyfile, #key, #sni_hosts, #sni_fun)
 
   /// Options any one of which supplies the certificate.
-  class certOptions -> List(Symbol) => #(#certs_keys, #certfile, #cert, #sni_hosts, #sni_fun)
+  class certOptions -> List(Symbol) =>
+    #(#certs_keys, #certfile, #cert, #sni_hosts, #sni_fun)
 
   /// How much of a file `sendfile:...` reads and sends at a time.
   class sendfileChunkSize -> Integer => 1048576
@@ -43,7 +45,7 @@ sealed typed Object subclass: SSLTransport
   /// Open a TLS listen socket with the resolved options. Raises unless the
   /// options supply a key and a certificate.
   class listen: port :: Integer
-    options: userOptions :: List(Symbol | Tuple) -> Result(Port | Tuple, Object) =>
+      options: userOptions :: List(Symbol | Tuple) -> Result(Port | Tuple, Object) =>
     resolved := TransportOptions resolveOptions: userOptions
     (self defines: self keyOptions in: resolved) ifFalse: [
       Error signal: "transportOptions must include one of keyfile, key, sni_hosts or sni_fun"
@@ -98,8 +100,8 @@ sealed typed Object subclass: SSLTransport
 
   /// Read up to `length` bytes (0: whatever is available).
   class recv: socket :: Object
-    length: length :: Integer
-    timeout: timeout :: Object -> Result(Binary, Object) =>
+      length: length :: Integer
+      timeout: timeout :: Object -> Result(Binary, Object) =>
     TransportResult bare: ((Erlang ssl) recv: socket with: length with: timeout)
 
   /// Send a String or iodata.
@@ -109,18 +111,18 @@ sealed typed Object subclass: SSLTransport
   /// Send `length` bytes of a file from `offset` (0: to the end), in
   /// `sendfileChunkSize` chunks, and answer the bytes sent.
   class sendfile: socket :: Object
-    filename: filename :: String
-    offset: offset :: Integer
-    length: length :: Integer -> Result(Integer, Object) =>
+      filename: filename :: String
+      offset: offset :: Integer
+      length: length :: Integer -> Result(Integer, Object) =>
     opened := TransportResult bare: ((Erlang file) open: filename with: #(#read, #raw, #binary))
     opened isError ifTrue: [^opened]
     fd := opened value
     [self sendChunksOf: fd to: socket from: offset length: length] ensure: [(Erlang file) close: fd]
 
   class sendChunksOf: fd :: Object
-    to: socket :: Object
-    from: offset :: Integer
-    length: length :: Integer -> Result(Integer, Object) =>
+      to: socket :: Object
+      from: offset :: Integer
+      length: length :: Integer -> Result(Integer, Object) =>
     sent := 0
     done := false
     failure := nil
@@ -159,7 +161,7 @@ sealed typed Object subclass: SSLTransport
 
   /// Read socket options.
   class getopts: socket :: Object
-    options: options :: List(Symbol | Tuple) -> Result(List(Symbol | Tuple), Object) =>
+      options: options :: List(Symbol | Tuple) -> Result(List(Symbol | Tuple), Object) =>
     TransportResult bare: ((Erlang ssl) getopts: socket with: options)
 
   /// Set socket options.

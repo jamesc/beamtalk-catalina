@@ -13,6 +13,7 @@ RecordingHandler subclass: PersistentWithLocal
       ifTrue: [HandlerResult continue: st persistentTimeout: 80]
       ifFalse: [HandlerResult continue: st]
 
-  handleUserInfo: msg :: Object -> Object => msg =:= #localMessage ifTrue: [self scheduleLocal]
+  handleUserInfo: msg :: Object -> Object =>
+    msg =:= #localMessage ifTrue: [self scheduleLocal]
 
   scheduleLocal -> Object => Timer send: #localMessage to: self after: 10

@@ -15,4 +15,5 @@ sealed typed Object subclass: RecordingTransport
   class close: socket :: Object -> Result => (Erlang gen_tcp) close: socket
 
   /// The port of the last `listen:options:`.
-  class lastPort -> Object => Erlang persistent_term get: #catalinaRecordingTransport with: nil
+  class lastPort -> Object =>
+    Erlang persistent_term get: #catalinaRecordingTransport with: nil

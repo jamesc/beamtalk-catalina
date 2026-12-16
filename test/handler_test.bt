@@ -32,9 +32,11 @@ TestCase subclass: HandlerTest
       connect: {127, 0, 0, 1}
       with: port
       with: #(#binary, {#active, false})
-      with: 1000) unwrap
+      with: 1000
+    ) unwrap
 
-  send: data :: String to: client :: Object => (Erlang gen_tcp) send: client with: data
+  send: data :: String to: client :: Object =>
+    (Erlang gen_tcp) send: client with: data
 
   /// The next data on `client` within `ms`, or the bare error.
   recv: client :: Object within: ms :: Integer -> Object =>
@@ -49,7 +51,8 @@ TestCase subclass: HandlerTest
   log -> List => HandlerHarness logIn: self tableName
 
   /// Wait up to three seconds for `event` to be logged.
-  awaitLogged: event -> Boolean => HandlerHarness await: event in: self tableName
+  awaitLogged: event -> Boolean =>
+    HandlerHarness await: event in: self tableName
 
   /// The logged exit reason, waiting up to three seconds for it.
   exitReason -> Object =>
@@ -155,7 +158,8 @@ TestCase subclass: HandlerTest
     self assert: (self awaitRaised: "nope")
     self deny: (self isShutdown: self exitReason)
 
-  isShutdown: reason -> Boolean => (reason isKindOf: Tuple) and: [(reason at: 1) =:= #shutdown]
+  isShutdown: reason -> Boolean =>
+    (reason isKindOf: Tuple) and: [(reason at: 1) =:= #shutdown]
 
   /// Wait for `handleError:` to get the raised error with `message`.
   awaitRaised: message :: String -> Boolean =>
@@ -164,9 +168,8 @@ TestCase subclass: HandlerTest
 
   raisedWith: message :: String -> Boolean =>
     self log anySatisfy: [:e |
-      ((e isKindOf: Tuple) and: [(e at: 1) =:= #error]) and: [
-        (e at: 2) printString includesSubstring: message
-      ]
+      ((e isKindOf: Tuple) and: [(e at: 1) =:= #error])
+        and: [(e at: 2) printString includesSubstring: message]
     ]
 
   // ===== upgrade =====

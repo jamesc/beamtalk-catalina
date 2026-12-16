@@ -35,9 +35,11 @@ TestCase subclass: SurfaceTest
       connect: {127, 0, 0, 1}
       with: port
       with: #(#binary, {#active, false})
-      with: 1000) unwrap
+      with: 1000
+    ) unwrap
 
-  send: data :: String to: client :: Object -> Object => (Erlang gen_tcp) send: client with: data
+  send: data :: String to: client :: Object -> Object =>
+    (Erlang gen_tcp) send: client with: data
 
   recv: client :: Object -> Object =>
     result := TCPTransport recv: client length: 0 timeout: 3000
@@ -66,26 +68,12 @@ TestCase subclass: SurfaceTest
     names := ServerConfig optionNames asSet
     self assert: names size equals: 16
     #(
-      #port,
-      #transport,
-      #transportOptions,
-      #handler,
-      #handlerOptions,
-      #genServerOptions,
-      #supervisorOptions,
-      #numAcceptors,
-      #numListenSockets,
-      #numConnections,
-      #maxConnectionsRetryCount,
-      #maxConnectionsRetryWait,
-      #readTimeout,
-      #handshakeTimeout,
-      #shutdownTimeout,
-      #silentTerminateOnError
+      #port, #transport, #transportOptions, #handler, #handlerOptions, #genServerOptions,
+      #supervisorOptions, #numAcceptors, #numListenSockets, #numConnections,
+      #maxConnectionsRetryCount, #maxConnectionsRetryWait, #readTimeout, #handshakeTimeout,
+      #shutdownTimeout, #silentTerminateOnError
     )
-      do: [:name |
-        self assert: (names includes: name)
-      ]
+      do: [:name | self assert: (names includes: name)]
 
   // ===== the delegating handler =====
   testDelegatesSwitchesProtocolsAndKeepsState =>

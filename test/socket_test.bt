@@ -27,7 +27,8 @@ TestCase subclass: SocketTest
     ((Erlang gen_tcp)
       connect: {127, 0, 0, 1}
       with: self.port
-      with: #(#binary, {#active, false}) ++ extra) unwrap
+      with: #(#binary, {#active, false}) ++ extra
+    ) unwrap
 
   /// Accept the next connection and wrap it as a handler would.
   accept -> Socket => self acceptWith: HandlerConfig new
@@ -41,9 +42,8 @@ TestCase subclass: SocketTest
   /// Processes are left out: runtime services such as the trace store may
   /// start monitoring this process at any time.
   fileMonitors -> List =>
-    ((Erlang erlang process_info: Erlang erlang self with: #monitored_by) at: 2) reject: [:m |
-      m isKindOf: Pid
-    ]
+    ((Erlang erlang process_info: Erlang erlang self with: #monitored_by) at: 2)
+      reject: [:m | m isKindOf: Pid]
 
   // ===== common behaviour using gen_tcp =====
   testSendsAndReceives =>
@@ -93,13 +93,19 @@ TestCase subclass: SocketTest
     client := self connect
     sock := self accept
     before := self fileMonitors
-    self assert: (sock sendfile: "test/fixtures/sendfile" offset: 0 length: 6) unwrap equals: 6
-    self assert: (sock sendfile: "test/fixtures/sendfile" offset: 1 length: 3) unwrap equals: 3
+    self
+      assert: (sock sendfile: "test/fixtures/sendfile" offset: 0 length: 6) unwrap
+      equals: 6
+    self
+      assert: (sock sendfile: "test/fixtures/sendfile" offset: 1 length: 3) unwrap
+      equals: 3
     self
       assert: (HandlerHarness textOf: (((Erlang gen_tcp) recv: client with: 9) unwrap))
       equals: "ABCDEFBCD"
     // The file is closed again, so it no longer monitors us.
-    self assert: self fileMonitors equals: before
+    self
+      assert: self fileMonitors
+      equals: before
     sock close
     (Erlang gen_tcp) close: client
 

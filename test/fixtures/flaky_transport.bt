@@ -67,9 +67,9 @@ sealed typed Object subclass: FlakyTransport
     (Erlang gen_tcp) send: socket with: data
 
   class sendfile: _socket :: Object
-    filename: _filename :: String
-    offset: _offset :: Integer
-    length: _length :: Integer -> Result =>
+      filename: _filename :: String
+      offset: _offset :: Integer
+      length: _length :: Integer -> Result =>
     Result error: #not_supported
 
   class getopts: socket :: Object options: options :: List -> Result =>
@@ -93,6 +93,8 @@ sealed typed Object subclass: FlakyTransport
 
   class getstat: socket :: Object -> Result => (Erlang inet) getstat: socket
 
-  class negotiatedProtocol: _socket :: Object -> Result => Result error: #protocol_not_negotiated
+  class negotiatedProtocol: _socket :: Object -> Result =>
+    Result error: #protocol_not_negotiated
 
-  class connectionInformation: _socket :: Object -> Result => Result error: #not_secure
+  class connectionInformation: _socket :: Object -> Result =>
+    Result error: #not_secure

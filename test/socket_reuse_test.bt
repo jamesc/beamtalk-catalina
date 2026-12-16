@@ -39,15 +39,19 @@ TestCase subclass: SocketReuseTest
       connect: {127, 0, 0, 1}
       with: port
       with: #(#binary, {#active, false})
-      with: 1000) unwrap
+      with: 1000
+    ) unwrap
     (Erlang gen_tcp) send: client with: data
     reply := HandlerHarness textOf: (((Erlang gen_tcp) recv: client with: 0 with: 1000) unwrap)
     (Erlang gen_tcp) close: client
     reply
 
   testPortZeroBindsEveryListenSocketToTheAdvertisedPort =>
-    listener := self
-      listenerFor: #{#port => 0, #numListenSockets => 3, #transportOptions => #({#reuseport, true})}
+    listener := self listenerFor: #{
+      #port => 0,
+      #numListenSockets => 3,
+      #transportOptions => #({#reuseport, true})
+    }
     listener isNil ifFalse: [
       info := listener listenerInfo
       listener listenSockets do: [:s | self assert: (TCPTransport sockname: s) unwrap equals: info]
@@ -55,8 +59,11 @@ TestCase subclass: SocketReuseTest
     ]
 
   testDictionaryReuseportOpensSeveralListenSockets =>
-    listener := self
-      listenerFor: #{#port => 0, #numListenSockets => 2, #transportOptions => #{#reuseport => true}}
+    listener := self listenerFor: #{
+      #port => 0,
+      #numListenSockets => 2,
+      #transportOptions => #{#reuseport => true}
+    }
     listener isNil ifFalse: [
       self assert: listener listenSockets size equals: 2
       listener stop
@@ -65,15 +72,14 @@ TestCase subclass: SocketReuseTest
   testUnixDomainSocketsWithSeveralListenersFailCleanly =>
     path := File tempDirectory ++ "/catalina_uds_" ++ System uniqueId printString ++ ".sock"
     result := Result tryDo: [
-      Listener
-        spawnWith: #{
-          #config => (self
-            config: #{
-              #port => 0,
-              #numListenSockets => 2,
-              #transportOptions => #({#ip, {#local, path}}, {#reuseport, true})
-            })
+      Listener spawnWith: #{
+        #config => (self config: #{
+          #port => 0,
+          #numListenSockets => 2,
+          #transportOptions => #({#ip, {#local, path}}, {#reuseport, true})
         }
+        )
+      }
     ]
     self assert: result isError
     // Elsewhere the second socket cannot bind the same Unix domain path
@@ -84,22 +90,24 @@ TestCase subclass: SocketReuseTest
     File delete: path
 
   testASingleListenSocketOpensWithReuseportOnEveryPlatform =>
-    listener := Listener
-      spawnWith: #{
-        #config => (self
-          config: #{#port => 0, #numListenSockets => 1, #transportOptions => #({#reuseport, true})})
+    listener := Listener spawnWith: #{
+      #config => (self config: #{
+        #port => 0,
+        #numListenSockets => 1,
+        #transportOptions => #({#reuseport, true})
       }
+      )
+    }
     self assert: listener listenSockets size equals: 1
     listener stop
 
   testCreatesSeveralSocketsWhenReuseportIsEnabled =>
     port := self freePort
-    listener := self
-      listenerFor: #{
-        #port => port,
-        #numListenSockets => 3,
-        #transportOptions => #({#reuseport, true})
-      }
+    listener := self listenerFor: #{
+      #port => port,
+      #numListenSockets => 3,
+      #transportOptions => #({#reuseport, true})
+    }
     listener isNil ifFalse: [
       sockets := listener listenSockets
       self assert: sockets size equals: 3
@@ -111,14 +119,13 @@ TestCase subclass: SocketReuseTest
     ]
 
   testServesConnectionsOverSeveralListenSockets =>
-    started := Catalina
-      start: #{
-        #port => 0,
-        #handler => EchoHandler,
-        #numListenSockets => 3,
-        #numAcceptors => 6,
-        #transportOptions => #({#reuseport, true})
-      }
+    started := Catalina start: #{
+      #port => 0,
+      #handler => EchoHandler,
+      #numListenSockets => 3,
+      #numAcceptors => 6,
+      #transportOptions => #({#reuseport, true})
+    }
     (self expectUnsupported: started) ifFalse: [
       srv := started value
       port :: Integer := srv listenerInfo unwrap at: 2
@@ -131,14 +138,13 @@ TestCase subclass: SocketReuseTest
     ]
 
   testAcceptorsAreDistributedOverTheListenSockets =>
-    started := Catalina
-      start: #{
-        #port => 0,
-        #handler => EchoHandler,
-        #numListenSockets => 2,
-        #numAcceptors => 8,
-        #transportOptions => #({#reuseport, true})
-      }
+    started := Catalina start: #{
+      #port => 0,
+      #handler => EchoHandler,
+      #numListenSockets => 2,
+      #numAcceptors => 8,
+      #transportOptions => #({#reuseport, true})
+    }
     (self expectUnsupported: started) ifFalse: [
       srv := started value
       port :: Integer := srv listenerInfo unwrap at: 2

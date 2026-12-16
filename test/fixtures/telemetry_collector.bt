@@ -49,7 +49,8 @@ sealed typed Object subclass: TelemetryCollector
           n := Erlang erlang unique_integer: #(#monotonic)
           Erlang ets insert: name with: {{#catalinaEvent, n}, {event, measurements, metadata}}
         ]
-      ]) unwrap
+      ]
+    ) unwrap
     nil
 
   class detach: name :: Symbol -> Nil => Telemetry detach: name

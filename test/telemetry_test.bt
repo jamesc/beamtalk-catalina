@@ -32,7 +32,8 @@ TestCase subclass: TelemetryTest
       connect: {127, 0, 0, 1}
       with: port
       with: #(#binary, {#active, false})
-      with: 1000) unwrap
+      with: 1000
+    ) unwrap
 
   recv: client :: Object -> Object =>
     result := TCPTransport recv: client length: 0 timeout: 3000

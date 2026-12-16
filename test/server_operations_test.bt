@@ -33,7 +33,8 @@ TestCase subclass: ServerOperationsTest
       connect: {127, 0, 0, 1}
       with: port
       with: #(#binary, {#active, false})
-      with: 1000) unwrap
+      with: 1000
+    ) unwrap
 
   /// How long a connection attempt to a port nobody listens on may take
   /// before it is shown to have failed. Linux and macOS refuse at once.
@@ -42,18 +43,20 @@ TestCase subclass: ServerOperationsTest
   /// 200 ms or 1000 ms attempt answers `timeout` and only a 5 s one gets the
   /// refusal. So the bound is the platform's, and the answer asserted is
   /// `econnrefused` everywhere.
-  refusalTimeout -> Integer => HostPlatform isWindows ifTrue: [5000] ifFalse: [200]
+  refusalTimeout -> Integer =>
+    HostPlatform isWindows ifTrue: [5000] ifFalse: [200]
 
   /// A connection attempt's result: the socket, or the bare error.
   tryConnect: port :: Integer -> Result =>
-    TransportResult
-      bare: ((Erlang gen_tcp)
-        connect: {127, 0, 0, 1}
-        with: port
-        with: #(#binary, {#active, false})
-        with: self refusalTimeout)
+    TransportResult bare: ((Erlang gen_tcp)
+      connect: {127, 0, 0, 1}
+      with: port
+      with: #(#binary, {#active, false})
+      with: self refusalTimeout
+    )
 
-  send: data :: String to: client :: Object -> Object => (Erlang gen_tcp) send: client with: data
+  send: data :: String to: client :: Object -> Object =>
+    (Erlang gen_tcp) send: client with: data
 
   recv: client :: Object within: ms :: Integer -> Object =>
     result := TCPTransport recv: client length: 0 timeout: ms
@@ -301,7 +304,8 @@ TestCase subclass: ServerOperationsTest
       connect: {0, 0, 0, 0, 0, 0, 0, 1}
       with: port
       with: #(#binary, {#active, false})
-      with: 1000) unwrap
+      with: 1000
+    ) unwrap
     self send: "HI" to: client
     self assert: (self recv: client) equals: "HI"
 
@@ -319,7 +323,8 @@ TestCase subclass: ServerOperationsTest
       connect: {0, 0, 0, 0, 0, 0, 0, 1}
       with: port
       with: #(#binary, {#active, false})
-      with: 1000) unwrap
+      with: 1000
+    ) unwrap
     self send: "HI" to: client
     self assert: (self recv: client) equals: "HI"
 
@@ -340,13 +345,12 @@ TestCase subclass: ServerOperationsTest
     // `gen_tcp` has no AF_UNIX on Windows: the start fails cleanly with the
     // documented reason, `eafnosupport`.
     HostPlatform isWindows ifTrue: [
-      started := Catalina
-        start: #{
-          #port => 0,
-          #handler => EchoHandler,
-          #numAcceptors => 1,
-          #transportOptions => #({#ip, {#local, path}})
-        }
+      started := Catalina start: #{
+        #port => 0,
+        #handler => EchoHandler,
+        #numAcceptors => 1,
+        #transportOptions => #({#ip, {#local, path}})
+      }
       self assert: started isError
       self assert: (started error printString includesSubstring: "eafnosupport")
       ^nil
@@ -356,7 +360,8 @@ TestCase subclass: ServerOperationsTest
       connect: {#local, (Binary fromIolist: path)}
       with: 0
       with: #(#binary, {#active, false})
-      with: 1000) unwrap
+      with: 1000
+    ) unwrap
     self send: "HI" to: client
     self assert: (self recv: client) equals: "HI"
     (Erlang gen_tcp) close: client
@@ -366,13 +371,13 @@ TestCase subclass: ServerOperationsTest
     // Thousand Island accepts `handler_options: nil`; the first user state
     // is then nil.
     // Started directly: `HandlerHarness` puts its table into the options.
-    srv := (Catalina
-      start: #{
-        #port => 0,
-        #handler => EchoHandler,
-        #numAcceptors => 1,
-        #handlerOptions => nil
-      }) unwrap
+    srv := (Catalina start: #{
+      #port => 0,
+      #handler => EchoHandler,
+      #numAcceptors => 1,
+      #handlerOptions => nil
+    }
+    ) unwrap
     port :: Integer := srv listenerInfo unwrap at: 2
     client := self connect: port
     self send: "HI" to: client
