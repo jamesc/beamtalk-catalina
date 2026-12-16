@@ -36,7 +36,8 @@
 /// ```
 Protocol define: Transport
   /// Open a listen socket on `port` (0 for an ephemeral port).
-  class listen: port :: Integer options: options :: List(Symbol | Tuple) -> Result(Port | Tuple, Object)
+  class listen: port :: Integer
+    options: options :: List(Symbol | Tuple) -> Result(Port | Tuple, Object)
 
   /// Wait for a connection on a listen socket.
   class accept: listenSocket :: Object -> Result(Port | Tuple, Object)
@@ -54,16 +55,22 @@ Protocol define: Transport
 
   /// Read up to `length` bytes (0: whatever is available), waiting at most
   /// `timeout` ms (or `#infinity`).
-  class recv: socket :: Object length: length :: Integer timeout: timeout :: Object -> Result(Binary, Object)
+  class recv: socket :: Object
+    length: length :: Integer
+    timeout: timeout :: Object -> Result(Binary, Object)
 
   /// Send a String or iodata.
   class send: socket :: Object data: data :: Object -> Result(Nil, Object)
 
   /// Send `length` bytes of a file from `offset` (0 for the rest of it).
-  class sendfile: socket :: Object filename: filename :: String offset: offset :: Integer length: length :: Integer -> Result(Integer, Object)
+  class sendfile: socket :: Object
+    filename: filename :: String
+    offset: offset :: Integer
+    length: length :: Integer -> Result(Integer, Object)
 
   /// Read socket options.
-  class getopts: socket :: Object options: options :: List(Symbol | Tuple) -> Result(List(Symbol | Tuple), Object)
+  class getopts: socket :: Object
+    options: options :: List(Symbol | Tuple) -> Result(List(Symbol | Tuple), Object)
 
   /// Set socket options.
   class setopts: socket :: Object options: options :: List(Symbol | Tuple) -> Result(Nil, Object)
