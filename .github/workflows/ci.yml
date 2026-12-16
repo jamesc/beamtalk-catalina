@@ -33,17 +33,15 @@ jobs:
           elixir-version: ${{ runner.os == 'Linux' && '"1.20.1"' || '' }}
 
       - name: Install Beamtalk
-        # edge tracks beamtalk main per merge; catalina depends on unreleased stdlib work (BT-3957)
+        # nightly: beamtalk main once its full platform suite passes, the same build on every platform
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
             # install.sh runs under Git Bash; no sudo, and a prefix of our own.
-            # edge is not built for Windows (install.sh EDGE_PLATFORMS), so the
-            # nightly, the nearest channel there.
             curl -fsSL https://beamtalk.dev/install.sh | sh -s -- --nightly --prefix "$HOME/beamtalk"
             echo "$HOME/beamtalk/bin" >> "$GITHUB_PATH"
             export PATH="$HOME/beamtalk/bin:$PATH"
           else
-            curl -fsSL https://beamtalk.dev/install.sh | sudo sh -s -- --edge --prefix /usr/local
+            curl -fsSL https://beamtalk.dev/install.sh | sudo sh -s -- --nightly --prefix /usr/local
           fi
           beamtalk --version
 
@@ -99,11 +97,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # arm64, and x86_64. The edge channel has no macOS x86_64 build, so
-        # that leg installs the nightly one.
+        # arm64, and x86_64.
         include:
           - os: macos-latest
-            channel: --edge
+            channel: --nightly
           - os: macos-15-intel
             channel: --nightly
     env:
