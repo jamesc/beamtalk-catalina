@@ -47,11 +47,14 @@ sealed typed Object subclass: TCPTransport
     TransportResult bare: ((Erlang gen_tcp) accept: listenSocket)
 
   /// Clear TCP has no handshake.
-  class handshake: socket :: Object -> Result(Port | Tuple, Object) => Result ok: socket
+  class handshake: socket :: Object -> Result(Port | Tuple, Object) =>
+    open :: Port | Tuple := socket
+    Result ok: open
 
   /// Clear TCP has no handshake, so the timeout is not used.
   class handshake: socket :: Object timeout: _timeout :: Object -> Result(Port | Tuple, Object) =>
-    Result ok: socket
+    open :: Port | Tuple := socket
+    Result ok: open
 
   /// Clear TCP cannot be upgraded.
   class upgrade: _socket :: Object options: _options :: Object -> Result(Port | Tuple, Object) =>
