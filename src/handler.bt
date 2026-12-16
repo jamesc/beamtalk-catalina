@@ -344,7 +344,10 @@ typed Server subclass: Handler
   armReadTimer: timeout :: Integer | #infinity -> Nil =>
     timeout =:= #infinity ifTrue: [^self cancelReadTimer]
     ms := timeout
-    deadline := self now + ms
+    // `now` truncates to whole milliseconds, so `now + ms` can be up to a
+    // millisecond short of `ms` after this call: one more keeps the timeout
+    // from ever firing before `ms` of silence has really passed (BT-6381).
+    deadline := self now + ms + 1
     running := self.timerDeadline
     running isNil ifTrue: [^self startTimer: ms deadline: deadline]
     running <= deadline

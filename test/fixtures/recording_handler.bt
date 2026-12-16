@@ -16,6 +16,10 @@ Handler subclass: RecordingHandler
     table at: #log update: [:log | log isNil ifTrue: [#() add: event] ifFalse: [log add: event]]
     nil
 
+  /// The monotonic clock in microseconds, for the events whose spacing a
+  /// test checks from the server's side (`EchoWithTimeout`, `LongerOneShot`).
+  microsNow -> Integer => Erlang erlang monotonic_time: #microsecond
+
   handleClose: _sock :: Socket state: st :: Object -> Object => self note: {#close, st}
 
   handleError: reason :: Object socket: _sock :: Socket state: _st :: Object -> Object =>
