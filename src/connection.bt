@@ -36,11 +36,11 @@ sealed typed Object subclass: Connection
   /// process, so calling `erlang:self/0` here would read the caller, not the
   /// class process.
   class start: rawSocket :: Port | Tuple
-    connections: connections :: ConnectionSupervisor
-    config: config :: ServerConfig
-    handlerConfig: handlerConfig :: HandlerConfig
-    span: span :: CatalinaTelemetry | Nil
-    acceptor: acceptor :: Pid -> Result(Nil, Object) =>
+      connections: connections :: ConnectionSupervisor
+      config: config :: ServerConfig
+      handlerConfig: handlerConfig :: HandlerConfig
+      span: span :: CatalinaTelemetry | Nil
+      acceptor: acceptor :: Pid -> Result(Nil, Object) =>
     startTime := CatalinaTelemetry monotonicTime
     transport := handlerConfig transport
     started := self
@@ -68,9 +68,9 @@ sealed typed Object subclass: Connection
 
   /// `startChild:`, retried while the supervisor is full.
   class startChildOn: connections :: ConnectionSupervisor
-    args: args :: Dictionary(Symbol, Object)
-    retries: retries :: Integer
-    wait: wait :: Integer -> Result(Handler, Error) =>
+      args: args :: Dictionary(Symbol, Object)
+      retries: retries :: Integer
+      wait: wait :: Integer -> Result(Handler, Error) =>
     result := connections startChild: args
     remaining := retries
     // `isError` first: the common, successful start then skips the error

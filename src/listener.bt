@@ -44,7 +44,8 @@ typed Actor subclass: Listener
 
   /// Which listen socket (1-based) acceptor `id` uses: `(id - 1) rem n + 1`,
   /// as Ranch and Thousand Island distribute them.
-  class sealed socketIndexFor: id :: Integer count: n :: Integer -> Integer => (id - 1) % n + 1
+  class sealed socketIndexFor: id :: Integer count: n :: Integer -> Integer =>
+    (id - 1) % n + 1
 
   /// Whether this runs on Windows, which has no `SO_REUSEPORT`.
   class sealed isWindows -> Boolean =>

@@ -21,25 +21,23 @@ TestCase subclass: ServerConfigTest
     self assert: (message includesSubstring: "No handler")
 
   testRaisesWhenNumListenSocketsExceedsNumAcceptors =>
-    message := self
-      errorFor: #{
-        #port => 4000,
-        #handler => ServerConfigTest,
-        #numListenSockets => 5,
-        #numAcceptors => 3
-      }
+    message := self errorFor: #{
+      #port => 4000,
+      #handler => ServerConfigTest,
+      #numListenSockets => 5,
+      #numAcceptors => 3
+    }
     self
       assert: message
       equals: "numListenSockets (5) must be less than or equal to numAcceptors (3)"
 
   testRaisesWhenSeveralListenSocketsWithoutReuseport =>
-    message := self
-      errorFor: #{
-        #port => 4000,
-        #handler => ServerConfigTest,
-        #numListenSockets => 2,
-        #transportOptions => #()
-      }
+    message := self errorFor: #{
+      #port => 4000,
+      #handler => ServerConfigTest,
+      #numListenSockets => 2,
+      #transportOptions => #()
+    }
     self assert: (message includesSubstring: "reuseport")
 
   testNumListenSocketsDefaultsToOne =>
@@ -49,40 +47,39 @@ TestCase subclass: ServerConfigTest
   testHandshakeTimeoutDefaultsTo5000AndAcceptsInfinity =>
     config := ServerConfig fromOptions: #{#handler => ServerConfigTest}
     self assert: config handshakeTimeout equals: 5000
-    config := ServerConfig
-      fromOptions: #{#handler => ServerConfigTest, #handshakeTimeout => #infinity}
+    config := ServerConfig fromOptions: #{
+      #handler => ServerConfigTest,
+      #handshakeTimeout => #infinity
+    }
     self assert: config handshakeTimeout equals: #infinity
 
   testAllowsNumListenSocketsLessThanNumAcceptors =>
-    config := ServerConfig
-      fromOptions: #{
-        #handler => ServerConfigTest,
-        #numListenSockets => 3,
-        #numAcceptors => 10,
-        #transportOptions => #({#reuseport, true})
-      }
+    config := ServerConfig fromOptions: #{
+      #handler => ServerConfigTest,
+      #numListenSockets => 3,
+      #numAcceptors => 10,
+      #transportOptions => #({#reuseport, true})
+    }
     self assert: config numListenSockets equals: 3
     self assert: config numAcceptors equals: 10
 
   testAllowsNumListenSocketsEqualToNumAcceptors =>
-    config := ServerConfig
-      fromOptions: #{
-        #handler => ServerConfigTest,
-        #numListenSockets => 5,
-        #numAcceptors => 5,
-        #transportOptions => #({#reuseport, true})
-      }
+    config := ServerConfig fromOptions: #{
+      #handler => ServerConfigTest,
+      #numListenSockets => 5,
+      #numAcceptors => 5,
+      #transportOptions => #({#reuseport, true})
+    }
     self assert: config numListenSockets equals: 5
     self assert: config numAcceptors equals: 5
 
   // ===== Catalina additions =====
   testAllowsSeveralListenSocketsWithReuseportLb =>
-    config := ServerConfig
-      fromOptions: #{
-        #handler => ServerConfigTest,
-        #numListenSockets => 2,
-        #transportOptions => #({#reuseport_lb, true})
-      }
+    config := ServerConfig fromOptions: #{
+      #handler => ServerConfigTest,
+      #numListenSockets => 2,
+      #transportOptions => #({#reuseport_lb, true})
+    }
     self assert: config numListenSockets equals: 2
 
   testRaisesOnUnknownOption =>
@@ -110,12 +107,11 @@ TestCase subclass: ServerConfigTest
 
   // ===== transportOptions and supervisorOptions as a Dictionary =====
   testDictionaryOptionsBecomeProplists =>
-    config := ServerConfig
-      fromOptions: #{
-        #handler => ServerConfigTest,
-        #transportOptions => #{#reuseport => true, #send_timeout => 1230},
-        #supervisorOptions => #{#name => #catalinaConfigTest}
-      }
+    config := ServerConfig fromOptions: #{
+      #handler => ServerConfigTest,
+      #transportOptions => #{#reuseport => true, #send_timeout => 1230},
+      #supervisorOptions => #{#name => #catalinaConfigTest}
+    }
     self assert: (config transportOptions includes: {#reuseport, true})
     self assert: (config transportOptions includes: {#send_timeout, 1230})
     self assert: config transportOptions size equals: 2
@@ -123,28 +119,28 @@ TestCase subclass: ServerConfigTest
 
   testListOptionsPassThroughUnchanged =>
     options := #(#inet6, {#reuseport, true}, {#reuseport, false})
-    config := ServerConfig
-      fromOptions: #{
-        #handler => ServerConfigTest,
-        #transportOptions => options,
-        #supervisorOptions => #({#name, #catalinaConfigTest})
-      }
+    config := ServerConfig fromOptions: #{
+      #handler => ServerConfigTest,
+      #transportOptions => options,
+      #supervisorOptions => #({#name, #catalinaConfigTest})
+    }
     self assert: config transportOptions equals: options
     self assert: config supervisorOptions equals: #({#name, #catalinaConfigTest})
 
   testTrueAtomOptionsBecomeBareAtoms =>
     #(#binary, #list, #inet, #inet6, #local) do: [:flag |
-      config := ServerConfig
-        fromOptions: #{#handler => ServerConfigTest, #transportOptions => (#{} at: flag put: true)}
+      config := ServerConfig fromOptions: #{
+        #handler => ServerConfigTest,
+        #transportOptions => (#{} at: flag put: true)
+      }
       self assert: config transportOptions equals: (#() add: flag)
     ]
 
   testFalseAtomOptionsAreLeftOut =>
-    config := ServerConfig
-      fromOptions: #{
-        #handler => ServerConfigTest,
-        #transportOptions => #{#inet6 => false, #binary => false, #reuseaddr => false}
-      }
+    config := ServerConfig fromOptions: #{
+      #handler => ServerConfigTest,
+      #transportOptions => #{#inet6 => false, #binary => false, #reuseaddr => false}
+    }
     self assert: config transportOptions equals: #({#reuseaddr, false})
 
   testRaisesOnANonBooleanAtomOption =>
@@ -152,13 +148,17 @@ TestCase subclass: ServerConfigTest
     self assert: message equals: "transportOptions option #inet6 must be true or false, got: 1"
 
   testRaisesOnANonSymbolKey =>
-    message := self
-      errorFor: #{#handler => ServerConfigTest, #transportOptions => #{"reuseport" => true}}
+    message := self errorFor: #{
+      #handler => ServerConfigTest,
+      #transportOptions => #{"reuseport" => true}
+    }
     self
       assert: message
       equals: "transportOptions keys must be Symbols, got: " ++ "reuseport" printString
-    message := self
-      errorFor: #{#handler => ServerConfigTest, #supervisorOptions => #{1 => #catalinaConfigTest}}
+    message := self errorFor: #{
+      #handler => ServerConfigTest,
+      #supervisorOptions => #{1 => #catalinaConfigTest}
+    }
     self assert: message equals: "supervisorOptions keys must be Symbols, got: 1"
 
   testRaisesWhenOptionsAreNotADictionaryOrList =>
@@ -166,36 +166,32 @@ TestCase subclass: ServerConfigTest
     self assert: message equals: "transportOptions must be a Dictionary or a List, got: 3"
 
   testDictionaryReuseportAllowsSeveralListenSockets =>
-    config := ServerConfig
-      fromOptions: #{
-        #handler => ServerConfigTest,
-        #numListenSockets => 2,
-        #transportOptions => #{#reuseport => true}
-      }
+    config := ServerConfig fromOptions: #{
+      #handler => ServerConfigTest,
+      #numListenSockets => 2,
+      #transportOptions => #{#reuseport => true}
+    }
     self assert: config numListenSockets equals: 2
-    config := ServerConfig
-      fromOptions: #{
-        #handler => ServerConfigTest,
-        #numListenSockets => 2,
-        #transportOptions => #{#reuseport_lb => true}
-      }
+    config := ServerConfig fromOptions: #{
+      #handler => ServerConfigTest,
+      #numListenSockets => 2,
+      #transportOptions => #{#reuseport_lb => true}
+    }
     self assert: config numListenSockets equals: 2
-    message := self
-      errorFor: #{
-        #handler => ServerConfigTest,
-        #numListenSockets => 2,
-        #transportOptions => #{#reuseport => false}
-      }
+    message := self errorFor: #{
+      #handler => ServerConfigTest,
+      #numListenSockets => 2,
+      #transportOptions => #{#reuseport => false}
+    }
     self assert: (message includesSubstring: "reuseport")
 
   testHandlerConfigFromServerConfig =>
-    config := ServerConfig
-      fromOptions: #{
-        #handler => ServerConfigTest,
-        #readTimeout => 1000,
-        #handshakeTimeout => #infinity,
-        #silentTerminateOnError => true
-      }
+    config := ServerConfig fromOptions: #{
+      #handler => ServerConfigTest,
+      #readTimeout => 1000,
+      #handshakeTimeout => #infinity,
+      #silentTerminateOnError => true
+    }
     handlerConfig := HandlerConfig fromServerConfig: config
     self assert: handlerConfig handler equals: ServerConfigTest
     self assert: handlerConfig transport equals: TCPTransport

@@ -13,8 +13,8 @@ sealed typed Object subclass: HandlerHarness
   /// server options and `#table => name` into `handlerOptions`, and answer
   /// it. `stopAll:` stops it with the test's other servers.
   class startServer: handler :: Handler class
-    options: options :: Dictionary
-    table: name :: Symbol -> ServerSupervisor =>
+      options: options :: Dictionary
+      table: name :: Symbol -> ServerSupervisor =>
     withPort := (options includesKey: #port) ifTrue: [options] ifFalse: [options at: #port put: 0]
     all := (withPort at: #handler put: handler) at: #numAcceptors put: 1
     handlerOptions :: Dictionary := all at: #handlerOptions ifAbsent: [#{}]
@@ -27,14 +27,15 @@ sealed typed Object subclass: HandlerHarness
   /// Start a server as `startServer:` does, and answer its port. Only for
   /// IP servers: a Unix domain socket server has no port.
   class start: handler :: Handler class
-    options: options :: Dictionary
-    table: name :: Symbol -> Integer =>
+      options: options :: Dictionary
+      table: name :: Symbol -> Integer =>
     srv := self startServer: handler options: options table: name
     port :: Integer := srv listenerInfo unwrap at: 2
     port
 
   /// The server started last.
-  class serverIn: name :: Symbol -> ServerSupervisor => ((Ets named: name) at: #servers) last
+  class serverIn: name :: Symbol -> ServerSupervisor =>
+    ((Ets named: name) at: #servers) last
 
   /// Stop every server still running.
   class stopAll: name :: Symbol -> Nil =>
@@ -43,7 +44,8 @@ sealed typed Object subclass: HandlerHarness
     nil
 
   /// The events logged so far.
-  class logIn: name :: Symbol -> List(Object) => (Ets named: name) at: #log ifAbsent: [#()]
+  class logIn: name :: Symbol -> List(Object) =>
+    (Ets named: name) at: #log ifAbsent: [#()]
 
   /// Wait up to three seconds for `event` to be logged.
   class await: event :: Object in: name :: Symbol -> Boolean =>
@@ -82,21 +84,21 @@ sealed typed Object subclass: HandlerHarness
   class tlsConnect: port :: Integer options: extra :: List -> Result =>
     Erlang application ensure_all_started: #ssl
     // `ssl:connect/4` may answer `{ok, Socket, Extensions}`, as `handshake` does.
-    SSLTransport
-      handshaken: ((Erlang ssl)
-        connect: {127, 0, 0, 1}
-        with: port
-        with: (TransportOptions unwrapStrings: (self tlsClientOptions ++ extra))
-        with: 5000)
+    SSLTransport handshaken: ((Erlang ssl)
+      connect: {127, 0, 0, 1}
+      with: port
+      with: (TransportOptions unwrapStrings: (self tlsClientOptions ++ extra))
+      with: 5000
+    )
 
   /// Start TLS on an already connected clear-TCP client socket.
   class startTLS: tcpSocket :: Object -> Result =>
     Erlang application ensure_all_started: #ssl
-    SSLTransport
-      handshaken: ((Erlang ssl)
-        connect: tcpSocket
-        with: (TransportOptions unwrapStrings: self tlsClientOptions)
-        with: 5000)
+    SSLTransport handshaken: ((Erlang ssl)
+      connect: tcpSocket
+      with: (TransportOptions unwrapStrings: self tlsClientOptions)
+      with: 5000
+    )
 
   /// The next data on a TLS client within `ms`, or the bare error.
   class tlsRecv: client :: Object within: ms :: Integer -> Object =>

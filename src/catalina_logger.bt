@@ -30,34 +30,38 @@ sealed typed Object subclass: CatalinaLogger
   /// The events logged at exactly `level`.
   class eventsAt: level :: Symbol -> List(List(Symbol)) =>
     level match: [
-      #error -> #(
-        #(#catalina, #acceptor, #spawn_error),
-        #(#catalina, #acceptor, #econnaborted),
-        #(#catalina, #acceptor, #accept_error),
-        #(#catalina, #acceptor, #emfile)
-      );
+      #error ->
+        #(
+          #(#catalina, #acceptor, #spawn_error),
+          #(#catalina, #acceptor, #econnaborted),
+          #(#catalina, #acceptor, #accept_error),
+          #(#catalina, #acceptor, #emfile)
+        );
       #info -> #(#(#catalina, #listener, #start), #(#catalina, #listener, #stop));
-      #debug -> #(
-        #(#catalina, #acceptor, #start),
-        #(#catalina, #acceptor, #stop),
-        #(#catalina, #connection, #start),
-        #(#catalina, #connection, #stop)
-      );
-      _ -> #(
-        #(#catalina, #connection, #ready),
-        #(#catalina, #connection, #async_recv),
-        #(#catalina, #connection, #recv),
-        #(#catalina, #connection, #recv_error),
-        #(#catalina, #connection, #send),
-        #(#catalina, #connection, #send_error),
-        #(#catalina, #connection, #sendfile),
-        #(#catalina, #connection, #sendfile_error),
-        #(#catalina, #connection, #socket_shutdown)
-      )
+      #debug ->
+        #(
+          #(#catalina, #acceptor, #start),
+          #(#catalina, #acceptor, #stop),
+          #(#catalina, #connection, #start),
+          #(#catalina, #connection, #stop)
+        );
+      _ ->
+        #(
+          #(#catalina, #connection, #ready),
+          #(#catalina, #connection, #async_recv),
+          #(#catalina, #connection, #recv),
+          #(#catalina, #connection, #recv_error),
+          #(#catalina, #connection, #send),
+          #(#catalina, #connection, #send_error),
+          #(#catalina, #connection, #sendfile),
+          #(#catalina, #connection, #sendfile_error),
+          #(#catalina, #connection, #socket_shutdown)
+        )
     ]
 
   /// The `telemetry` handler id for `level`.
-  class handlerId: level :: Symbol -> String => "CatalinaLogger." ++ level asString
+  class handlerId: level :: Symbol -> String =>
+    "CatalinaLogger." ++ level asString
 
   /// Log `level` and every level above it. `Result error:` (kind
   /// `#handler_exists`) if `level` itself is already attached; a level
@@ -80,17 +84,15 @@ sealed typed Object subclass: CatalinaLogger
     nil
 
   /// `level`'s position in `levels` (0 if it is not one).
-  class index: level :: Symbol -> Integer => (self levels indexOf: level) ifNil: [0]
+  class index: level :: Symbol -> Integer =>
+    (self levels indexOf: level) ifNil: [0]
 
   class attachExactly: level :: Symbol -> Result(Nil, Error) =>
     Telemetry
       attach: (self handlerId: level)
       toAll: (self eventsAt: level)
       do: [:event :measurements :metadata |
-        line := event printString
-          ++ " metadata: "
-          ++ metadata printString
-          ++ ", measurements: "
+        line := event printString ++ " metadata: " ++ metadata printString ++ ", measurements: "
           ++ measurements printString
         level match: [
           #error -> Logger error: line;

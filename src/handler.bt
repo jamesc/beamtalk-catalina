@@ -149,13 +149,8 @@ typed Server subclass: Handler
   // === Messages ===
   sealed handleInfo: msg :: Object -> Object =>
     msg match: [
-      {
-        #catalina_ready,
-        raw,
-        config,
-        span,
-        start
-      } -> self onReady: raw config: config span: span start: start;
+      {#catalina_ready, raw, config, span, start} ->
+        self onReady: raw config: config span: span start: start;
       {#tcp, raw, data} -> self onData: data from: raw message: msg;
       {#ssl, raw, data} -> self onData: data from: raw message: msg;
       {#tcp_closed, raw} -> self onClosed: raw message: msg;
@@ -168,9 +163,9 @@ typed Server subclass: Handler
     ]
 
   onReady: raw :: Port | Tuple
-    config: config :: HandlerConfig
-    span: acceptorSpan :: CatalinaTelemetry | Nil
-    start: start :: Integer -> Nil =>
+      config: config :: HandlerConfig
+      span: acceptorSpan :: CatalinaTelemetry | Nil
+      start: start :: Integer -> Nil =>
     self stopWatchingAcceptor
     transport := config transport
     peer := transport peername: raw
@@ -256,9 +251,8 @@ typed Server subclass: Handler
     self handleUserInfo: msg
 
   onClosed: raw :: Port | Tuple message: msg :: Object -> Object =>
-    (self hasField: #socket) ifTrue: [
-      raw =:= self.socket socket ifTrue: [^self stopWith: {#shutdown, #peer_closed}]
-    ]
+    (self hasField: #socket)
+      ifTrue: [raw =:= self.socket socket ifTrue: [^self stopWith: {#shutdown, #peer_closed}]]
     self handleUserInfo: msg
 
   onSocketError: reason :: Object from: raw :: Port | Tuple message: msg :: Object -> Object =>
@@ -298,9 +292,8 @@ typed Server subclass: Handler
 
   continueReading: result :: HandlerResult -> Nil =>
     timeout := result timeout
-    result persistent ifTrue: [
-      timeout ifNotNil: [:ms | self.socket := self.socket withReadTimeout: ms]
-    ]
+    result persistent
+      ifTrue: [timeout ifNotNil: [:ms | self.socket := self.socket withReadTimeout: ms]]
     self.socket setopts: #({#active, #once})
     self armReadTimer: (timeout ifNil: [self.socket readTimeout])
     next := result then
@@ -418,9 +411,9 @@ typed Server subclass: Handler
   /// Run the closing callback, then close the socket unless `closeLocally`
   /// already has. The callback's answer is ignored.
   end: sock :: Socket
-    with: closeReason :: Object
-    callback: which :: #timeout | #shutdown | #close | #error
-    reason: reason :: Object -> Nil =>
+      with: closeReason :: Object
+      callback: which :: #timeout | #shutdown | #close | #error
+      reason: reason :: Object -> Nil =>
     st := self.userState
     which match: [
       #timeout -> self handleTimeout: sock state: st;
@@ -458,7 +451,6 @@ typed Server subclass: Handler
   /// answer.
   counters: stats :: List(Tuple(Symbol, Integer)) -> Dictionary(Symbol, Integer) =>
     result := #{}
-    #(#send_oct, #send_cnt, #recv_oct, #recv_cnt) do: [:key |
-      result := result at: key put: (Erlang proplists get_value: key with: stats)
-    ]
+    #(#send_oct, #send_cnt, #recv_oct, #recv_cnt)
+      do: [:key | result := result at: key put: (Erlang proplists get_value: key with: stats)]
     result

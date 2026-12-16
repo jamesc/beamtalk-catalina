@@ -5,4 +5,5 @@
 /// down.
 Handler subclass: Goodbye
 
-  handleShutdown: sock :: Socket state: _st :: Object -> Object => sock send: "GOODBYE"
+  handleShutdown: sock :: Socket state: _st :: Object -> Object =>
+    sock send: "GOODBYE"

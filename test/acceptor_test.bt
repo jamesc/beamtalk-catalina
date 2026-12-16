@@ -13,23 +13,16 @@ TestCase subclass: AcceptorTest
   /// The accept(2) retry list, plus `etimedout` and `einval`.
   transientErrors -> List =>
     #(
-      #enetdown,
-      #enetunreach,
-      #ehostdown,
-      #ehostunreach,
-      #enonet,
-      #eproto,
-      #enoprotoopt,
-      #eopnotsupp,
-      #etimedout,
-      #einval
+      #enetdown, #enetunreach, #ehostdown, #ehostunreach, #enonet, #eproto, #enoprotoopt,
+      #eopnotsupp, #etimedout, #einval
     )
 
   start: options :: Dictionary -> ServerSupervisor =>
     withPort := (options includesKey: #port) ifTrue: [options] ifFalse: [options at: #port put: 0]
     (Catalina start: (withPort at: #numAcceptors put: 1)) unwrap
 
-  startFlaky => self start: #{#handler => EchoHandler, #transport => FlakyTransport}
+  startFlaky =>
+    self start: #{#handler => EchoHandler, #transport => FlakyTransport}
 
   startFlakyOn: port :: Integer =>
     self start: #{#handler => EchoHandler, #transport => FlakyTransport, #port => port}
@@ -43,7 +36,8 @@ TestCase subclass: AcceptorTest
       connect: {127, 0, 0, 1}
       with: port
       with: #(#binary, {#active, false})
-      with: 1000) unwrap
+      with: 1000
+    ) unwrap
 
   echo: data :: String on: client :: Object -> Object =>
     (Erlang gen_tcp) send: client with: data

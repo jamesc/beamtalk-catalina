@@ -24,10 +24,9 @@ TestCase subclass: ListenerTest
     port := self freePort
     ls := ((Erlang gen_tcp) listen: port with: #()) unwrap
     result := Result tryDo: [
-      Listener
-        spawnWith: #{
-          #config => (self config: #{#port => port, #transportOptions => #({#reuseaddr, false})})
-        }
+      Listener spawnWith: #{
+        #config => (self config: #{#port => port, #transportOptions => #({#reuseaddr, false})})
+      }
     ]
     self assert: result isError
     // The transport's reason is in the instantiation error's hint.
@@ -43,8 +42,9 @@ TestCase subclass: ListenerTest
 
   testListensUsingTheConfiguredTransport =>
     port := self freePort
-    listener := Listener
-      spawnWith: #{#config => (self config: #{#port => port, #transport => RecordingTransport})}
+    listener := Listener spawnWith: #{
+      #config => (self config: #{#port => port, #transport => RecordingTransport})
+    }
     self assert: RecordingTransport lastPort equals: port
     listener stop
 
@@ -81,8 +81,9 @@ TestCase subclass: ListenerTest
 
   // ===== multiple listen sockets =====
   testCreatesASingleSocketWhenNumListenSocketsIsOne =>
-    listener := Listener
-      spawnWith: #{#config => (self config: #{#port => 0, #numListenSockets => 1})}
+    listener := Listener spawnWith: #{
+      #config => (self config: #{#port => 0, #numListenSockets => 1})
+    }
     self assert: listener listenSockets size equals: 1
     listener stop
 

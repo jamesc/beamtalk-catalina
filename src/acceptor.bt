@@ -63,15 +63,8 @@ typed Server subclass: Acceptor
   /// connection, not of the listener.
   class sealed transientErrors -> List(Symbol) =>
     #(
-      #enetdown,
-      #enetunreach,
-      #ehostdown,
-      #ehostunreach,
-      #enonet,
-      #eproto,
-      #enoprotoopt,
-      #eopnotsupp,
-      #etimedout
+      #enetdown, #enetunreach, #ehostdown, #ehostunreach, #enonet, #eproto, #enoprotoopt,
+      #eopnotsupp, #etimedout
     )
 
   /// How long to pause when file descriptors run out (as Ranch does).

@@ -137,9 +137,8 @@ sealed typed Value subclass: ServerConfig
 
   class proplist: value :: Object named: name :: Symbol -> List(Symbol | Tuple) =>
     (value isKindOf: List) ifTrue: [^value]
-    (value isKindOf: Dictionary) ifFalse: [
-      Error signal: "{name} must be a Dictionary or a List, got: {value printString}"
-    ]
+    (value isKindOf: Dictionary)
+      ifFalse: [Error signal: "{name} must be a Dictionary or a List, got: {value printString}"]
     value keys
       inject: #()
       into: [:acc :key | acc ++ (self entry: key value: (value at: key) named: name)]
@@ -147,9 +146,8 @@ sealed typed Value subclass: ServerConfig
   /// The proplist entries for one Dictionary entry: none, a bare atom, or
   /// a `{key, value}` pair.
   class entry: key :: Object value: value :: Object named: name :: Symbol -> List(Symbol | Tuple) =>
-    (key isKindOf: Symbol) ifFalse: [
-      Error signal: "{name} keys must be Symbols, got: {key printString}"
-    ]
+    (key isKindOf: Symbol)
+      ifFalse: [Error signal: "{name} keys must be Symbols, got: {key printString}"]
     (self atomOptions includes: key) ifFalse: [^#() add: {key, value}]
     value =:= true ifTrue: [^#() add: key]
     value =:= false ifTrue: [^#()]
@@ -161,8 +159,7 @@ sealed typed Value subclass: ServerConfig
 
   class validateNumSockets: config :: ServerConfig -> Nil =>
     config numListenSockets > config numAcceptors ifTrue: [
-      Error
-        signal: "numListenSockets ({config numListenSockets}) must be less than or equal to numAcceptors ({config numAcceptors})"
+      Error signal: "numListenSockets ({config numListenSockets}) must be less than or equal to numAcceptors ({config numAcceptors})"
     ]
     nil
 
@@ -171,7 +168,6 @@ sealed typed Value subclass: ServerConfig
     reuseport := (Erlang proplists get_value: #reuseport with: opts with: false) =:= true
     reuseportLb := (Erlang proplists get_value: #reuseport_lb with: opts with: false) =:= true
     (config numListenSockets <= 1 or: [reuseport or: [reuseportLb]]) ifFalse: [
-      Error
-        signal: "reuseport or reuseport_lb must be set in transportOptions when numListenSockets > 1"
+      Error signal: "reuseport or reuseport_lb must be set in transportOptions when numListenSockets > 1"
     ]
     nil

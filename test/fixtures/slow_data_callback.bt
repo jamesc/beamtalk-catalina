@@ -10,4 +10,5 @@ RecordingHandler subclass: SlowDataCallback
     Timer send: #sendBytes to: self after: 50
     HandlerResult continue: st
 
-  handleUserInfo: msg :: Object -> Object => msg =:= #sendBytes ifTrue: [self socket send: "A"]
+  handleUserInfo: msg :: Object -> Object =>
+    msg =:= #sendBytes ifTrue: [self socket send: "A"]

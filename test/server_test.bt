@@ -19,7 +19,8 @@ TestCase subclass: ServerTest
       connect: {127, 0, 0, 1}
       with: port
       with: #(#binary, {#active, false})
-      with: 1000) unwrap
+      with: 1000
+    ) unwrap
 
   /// Send `data` and answer what comes back.
   echo: data :: String on: client :: Object -> Object =>
@@ -87,35 +88,33 @@ TestCase subclass: ServerTest
     b stop
 
   testNamedServer =>
-    srv := self
-      start: #{
-        #handler => EchoHandler,
-        #numAcceptors => 1,
-        #supervisorOptions => #({#name, #catalinaServerTestNamed})
-      }
+    srv := self start: #{
+      #handler => EchoHandler,
+      #numAcceptors => 1,
+      #supervisorOptions => #({#name, #catalinaServerTestNamed})
+    }
     self assert: (ServerSupervisor named: #catalinaServerTestNamed) unwrap equals: srv
     // The name is taken while it runs.
-    again := Catalina
-      start: #{
-        #port => 0,
-        #handler => EchoHandler,
-        #supervisorOptions => #({#name, #catalinaServerTestNamed})
-      }
+    again := Catalina start: #{
+      #port => 0,
+      #handler => EchoHandler,
+      #supervisorOptions => #({#name, #catalinaServerTestNamed})
+    }
     self assert: again error kind equals: #name_registered
     srv stop
     self assert: (ServerSupervisor named: #catalinaServerTestNamed) isError
 
   testNamedServerFromADictionary =>
-    srv := self
-      start: #{
-        #handler => EchoHandler,
-        #numAcceptors => 1,
-        #supervisorOptions => #{#name => #catalinaServerTestNamedDict}
-      }
+    srv := self start: #{
+      #handler => EchoHandler,
+      #numAcceptors => 1,
+      #supervisorOptions => #{#name => #catalinaServerTestNamedDict}
+    }
     self assert: (ServerSupervisor named: #catalinaServerTestNamedDict) unwrap equals: srv
     srv stop
 
-  testInvalidOptionsAreAnError => self assert: (Catalina start: #{#port => 0}) isError
+  testInvalidOptionsAreAnError =>
+    self assert: (Catalina start: #{#port => 0}) isError
 
   testStartErrorIsAnErrorInstance =>
     failure := Catalina start: #{#port => 0}
@@ -138,13 +137,12 @@ TestCase subclass: ServerTest
     ls := (TCPTransport listen: 0 options: #({#reuseaddr, false})) unwrap
     port := (TCPTransport sockname: ls) unwrap at: 2
     // Without reuseaddr on either socket, so the bind fails on every OS.
-    result := Catalina
-      start: #{
-        #port => port,
-        #handler => EchoHandler,
-        #numAcceptors => 1,
-        #transportOptions => #({#reuseaddr, false})
-      }
+    result := Catalina start: #{
+      #port => port,
+      #handler => EchoHandler,
+      #numAcceptors => 1,
+      #transportOptions => #({#reuseaddr, false})
+    }
     self assert: result isError
     self assert: (result error isKindOf: Error)
     self assert: result error kind equals: #supervisor_start_failed
@@ -176,9 +174,8 @@ TestCase subclass: ServerTest
     srv listener unwrap stop
     accSups := srv acceptorSupervisors
     50 timesRepeat: [
-      (accSups allSatisfy: [:s | s whichChildren last status =:= #stopped]) ifFalse: [
-        Timer sleep: 10
-      ]
+      (accSups allSatisfy: [:s | s whichChildren last status =:= #stopped])
+        ifFalse: [Timer sleep: 10]
     ]
     self assert: (accSups collect: [:s | s whichChildren last status]) equals: #(#stopped, #stopped)
     self assert: (self echo: "B" on: client) equals: "B"

@@ -30,5 +30,6 @@ typed Supervisor subclass: AcceptorSupervisor
           #parent => self,
           #server => (self args at: #server),
           #config => config
-        })
+        }
+      )
     )

@@ -6,12 +6,11 @@ TestCase subclass: ConnectionTest
 
   testOwnershipTransferErrorClosesTheSocketAndTerminatesTheIdleHandler =>
     table := Ets new: #catalinaConnectionTest type: #set
-    config := ServerConfig
-      fromOptions: #{
-        #handler => WaitingHandler,
-        #handlerOptions => #catalinaConnectionTest,
-        #shutdownTimeout => 1000
-      }
+    config := ServerConfig fromOptions: #{
+      #handler => WaitingHandler,
+      #handlerOptions => #catalinaConnectionTest,
+      #shutdownTimeout => 1000
+    }
     handlerConfig := (HandlerConfig fromServerConfig: config) withTransport: OwnershipErrorTransport
     connections := ConnectionSupervisor spawnWith: config
     rawSocket := {#catalinaConnectionTest, #badarg}
@@ -54,7 +53,5 @@ TestCase subclass: ConnectionTest
   waitUntilDead: pid =>
     deadline := (Erlang erlang monotonic_time: #millisecond) + 5000
     [(self isAlive: pid) and: [(Erlang erlang monotonic_time: #millisecond) < deadline]]
-      whileTrue: [
-        Timer sleep: 10
-      ]
+      whileTrue: [Timer sleep: 10]
     nil

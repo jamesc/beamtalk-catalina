@@ -25,9 +25,8 @@ typed Actor subclass: SendfileHandler
   /// because the runtime's trace store starts monitoring an actor after its
   /// first message, asynchronously, so it can appear mid-send.
   fileMonitors -> List =>
-    ((Erlang erlang process_info: Erlang erlang self with: #monitored_by) at: 2) reject: [:m |
-      m isKindOf: Pid
-    ]
+    ((Erlang erlang process_info: Erlang erlang self with: #monitored_by) at: 2)
+      reject: [:m | m isKindOf: Pid]
 
   /// Whether sending left no file monitor behind (the file was closed).
   closedFile -> Boolean => self.fileMonitorsBefore =:= self.fileMonitorsAfter

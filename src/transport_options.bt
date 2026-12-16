@@ -31,7 +31,8 @@ type TransportOption = Symbol | Tuple
 sealed typed Object subclass: TransportOptions
 
   /// Options Catalina needs and the user cannot override.
-  class requiredOptions -> List(TransportOption) => #({#mode, #binary}, {#active, false})
+  class requiredOptions -> List(TransportOption) =>
+    #({#mode, #binary}, {#active, false})
 
   /// Defaults the user can override.
   class defaultOptions -> List(TransportOption) =>
@@ -76,19 +77,15 @@ sealed typed Object subclass: TransportOptions
   /// - Anything else passes through to `gen_tcp:listen/2` or `ssl:listen/2`
   ///   (`{#certfile, path}`, `{#ip, address}`, `#inet6`, `{#local, path}`, ...).
   class resolveOptions: userOptions :: List(TransportOption) -> List(TransportOption) =>
-    all := self requiredOptions
-      ++ userOptions
-      ++ (self defaultNodelayOptions: userOptions)
+    all := self requiredOptions ++ userOptions ++ (self defaultNodelayOptions: userOptions)
       ++ self defaultOptions
     all withoutDuplicatesBy: [:option | self keyOf: option]
 
   /// `{#nodelay, true}`, unless the socket is a Unix domain socket.
   class defaultNodelayOptions: userOptions :: List(TransportOption) -> List(TransportOption) =>
-    ((self isLocal: (Erlang proplists get_value: #ip with: userOptions)) or: [
-      self isLocal: (Erlang proplists get_value: #ifaddr with: userOptions)
-    ])
-      ifTrue: [#()]
-      ifFalse: [#({#nodelay, true})]
+    ((self isLocal: (Erlang proplists get_value: #ip with: userOptions))
+      or: [self isLocal: (Erlang proplists get_value: #ifaddr with: userOptions)]
+    ) ifTrue: [#()] ifFalse: [#({#nodelay, true})]
 
   /// Whether an `ip`/`ifaddr` value is a Unix domain address.
   class isLocal: address :: Object -> Boolean =>

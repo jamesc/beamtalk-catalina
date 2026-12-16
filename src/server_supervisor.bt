@@ -38,14 +38,17 @@ typed Supervisor subclass: ServerSupervisor
       (Listener supervisionSpec
         withId: #listener
         withRestart: #transient
-        withArgs: #{#config => config}),
+        withArgs: #{#config => config}
+      ),
       (AcceptorPoolSupervisor supervisionSpec
         withId: #acceptorPool
-        withArgs: #{#server => self, #config => config}),
+        withArgs: #{#server => self, #config => config}
+      ),
       (ShutdownListener supervisionSpec
         withId: #shutdownListener
         withRestart: #permanent
-        withArgs: #{#server => self})
+        withArgs: #{#server => self}
+      )
     )
 
   /// The server's configuration.
@@ -62,7 +65,8 @@ typed Supervisor subclass: ServerSupervisor
 
   /// The `{ip, port}` the server listens on (Thousand Island's
   /// `listener_info/1`).
-  listenerInfo -> Result(SocketAddress, Object) => self listener map: [:l | l listenerInfo]
+  listenerInfo -> Result(SocketAddress, Object) =>
+    self listener map: [:l | l listenerInfo]
 
   /// The running `AcceptorSupervisor`s, in id order.
   acceptorSupervisors -> List(AcceptorSupervisor) =>
@@ -157,7 +161,6 @@ typed Supervisor subclass: ServerSupervisor
     // (BT-4047), so stop from another process and poll.
     Erlang erlang spawn: [self stop]
     deadline := (Erlang erlang monotonic_time: #millisecond) + ms
-    [self isAlive and: [(Erlang erlang monotonic_time: #millisecond) < deadline]] whileTrue: [
-      Timer sleep: 10
-    ]
+    [self isAlive and: [(Erlang erlang monotonic_time: #millisecond) < deadline]]
+      whileTrue: [Timer sleep: 10]
     self isAlive ifTrue: [Result error: #timeout] ifFalse: [Result ok: nil]
