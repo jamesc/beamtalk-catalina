@@ -17,8 +17,7 @@ sealed typed Object subclass: OwnershipErrorTransport
     (self table: socket) at: #closed put: true
     Result ok: nil
 
-  class listen: _port :: Integer options: _options :: List -> Result =>
-    Result error: #enotsup
+  class listen: _port :: Integer options: _options :: List -> Result => Result error: #enotsup
 
   class accept: _listenSocket :: Object -> Result => Result error: #enotsup
 
@@ -30,20 +29,19 @@ sealed typed Object subclass: OwnershipErrorTransport
   class recv: _socket :: Object length: _length :: Integer timeout: _timeout :: Object -> Result =>
     Result error: #enotsup
 
-  class send: _socket :: Object data: _data :: Object -> Result =>
+  class send: _socket :: Object data: _data :: Object -> Result => Result error: #enotsup
+
+  class sendfile: _socket :: Object
+    filename: _filename :: String
+    offset: _offset :: Integer
+    length: _length :: Integer -> Result =>
     Result error: #enotsup
 
-  class sendfile: _socket :: Object filename: _filename :: String offset: _offset :: Integer length: _length :: Integer -> Result =>
-    Result error: #enotsup
+  class getopts: _socket :: Object options: _options :: List -> Result => Result error: #enotsup
 
-  class getopts: _socket :: Object options: _options :: List -> Result =>
-    Result error: #enotsup
+  class setopts: _socket :: Object options: _options :: List -> Result => Result error: #enotsup
 
-  class setopts: _socket :: Object options: _options :: List -> Result =>
-    Result error: #enotsup
-
-  class shutdown: _socket :: Object how: _way :: Symbol -> Result =>
-    Result error: #enotsup
+  class shutdown: _socket :: Object how: _way :: Symbol -> Result => Result error: #enotsup
 
   class sockname: _socket :: Object -> Result => Result error: #enotsup
 
@@ -55,8 +53,6 @@ sealed typed Object subclass: OwnershipErrorTransport
 
   class getstat: _socket :: Object -> Result => Result error: #enotsup
 
-  class negotiatedProtocol: _socket :: Object -> Result =>
-    Result error: #protocol_not_negotiated
+  class negotiatedProtocol: _socket :: Object -> Result => Result error: #protocol_not_negotiated
 
-  class connectionInformation: _socket :: Object -> Result =>
-    Result error: #not_secure
+  class connectionInformation: _socket :: Object -> Result => Result error: #not_secure

@@ -34,11 +34,7 @@ TestCase subclass: SocketTest
 
   acceptWith: config :: HandlerConfig -> Socket =>
     raw := (TCPTransport accept: self.listenSocket) unwrap
-    Socket
-      wrap: raw
-      peername: (TCPTransport peername: raw) unwrap
-      handlerConfig: config
-      span: nil
+    Socket wrap: raw peername: (TCPTransport peername: raw) unwrap handlerConfig: config span: nil
 
   /// The non-process entries of this process's `monitored_by` list. An
   /// open raw file monitors its owner as a NIF resource, not a process.
@@ -56,7 +52,9 @@ TestCase subclass: SocketTest
     self assert: ((Erlang gen_tcp) send: client with: "HELLO") isOk
     data := sock recv unwrap
     sock send: data
-    self assert: (HandlerHarness textOf: (((Erlang gen_tcp) recv: client with: 0) unwrap)) equals: "HELLO"
+    self
+      assert: (HandlerHarness textOf: (((Erlang gen_tcp) recv: client with: 0) unwrap))
+      equals: "HELLO"
     sock close
     (Erlang gen_tcp) close: client
 
@@ -65,11 +63,7 @@ TestCase subclass: SocketTest
     sock := self accept
     self assert: (sock send: #("HEL", #("L", Binary fromBytes: #(79)), "\r\n")) isOk
     self
-      assert: (HandlerHarness
-        textOf: (((Erlang gen_tcp)
-          recv: client
-          with: 7
-          with: 2000) unwrap))
+      assert: (HandlerHarness textOf: (((Erlang gen_tcp) recv: client with: 7 with: 2000) unwrap))
       equals: "HELLO\r\n"
     sock close
     (Erlang gen_tcp) close: client
@@ -78,12 +72,7 @@ TestCase subclass: SocketTest
     client := self connect
     sock := self accept
     self assert: sock close isOk
-    self
-      assert: (TCPTransport
-        recv: client
-        length: 0
-        timeout: 5000) error
-      equals: #closed
+    self assert: (TCPTransport recv: client length: 0 timeout: 5000) error equals: #closed
     (Erlang gen_tcp) close: client
 
   // ===== behaviour specific to gen_tcp =====
@@ -104,19 +93,11 @@ TestCase subclass: SocketTest
     client := self connect
     sock := self accept
     before := self fileMonitors
+    self assert: (sock sendfile: "test/fixtures/sendfile" offset: 0 length: 6) unwrap equals: 6
+    self assert: (sock sendfile: "test/fixtures/sendfile" offset: 1 length: 3) unwrap equals: 3
     self
-      assert: (sock
-        sendfile: "test/fixtures/sendfile"
-        offset: 0
-        length: 6) unwrap
-      equals: 6
-    self
-      assert: (sock
-        sendfile: "test/fixtures/sendfile"
-        offset: 1
-        length: 3) unwrap
-      equals: 3
-    self assert: (HandlerHarness textOf: (((Erlang gen_tcp) recv: client with: 9) unwrap)) equals: "ABCDEFBCD"
+      assert: (HandlerHarness textOf: (((Erlang gen_tcp) recv: client with: 9) unwrap))
+      equals: "ABCDEFBCD"
     // The file is closed again, so it no longer monitors us.
     self assert: self fileMonitors equals: before
     sock close
@@ -143,16 +124,10 @@ TestCase subclass: SocketTest
     handler sendfile: sock path: path!
     received := 0
     done := false
-    [done]
-      whileFalse: [
-        chunk := (Erlang gen_tcp)
-          recv: client
-          with: 0
-          with: 5000
-        chunk isOk ifTrue: [
-          received := received + chunk value size
-        ] ifFalse: [done := true]
-      ]
+    [done] whileFalse: [
+      chunk := (Erlang gen_tcp) recv: client with: 0 with: 5000
+      chunk isOk ifTrue: [received := received + chunk value size] ifFalse: [done := true]
+    ]
     self assert: received equals: size
     self assert: handler sent unwrap equals: size
     self assert: handler closedFile
@@ -163,10 +138,7 @@ TestCase subclass: SocketTest
   testSendfileOfAMissingFileIsAnError =>
     client := self connect
     sock := self accept
-    result := sock
-      sendfile: "test/fixtures/no_such_file"
-      offset: 0
-      length: 0
+    result := sock sendfile: "test/fixtures/no_such_file" offset: 0 length: 0
     self assert: result error equals: #enoent
     sock close
     (Erlang gen_tcp) close: client
@@ -194,12 +166,7 @@ TestCase subclass: SocketTest
     client := self connect
     sock := self accept
     self assert: (sock shutdown: #write) isOk
-    self
-      assert: (TCPTransport
-        recv: client
-        length: 0
-        timeout: 5000) error
-      equals: #closed
+    self assert: (TCPTransport recv: client length: 0 timeout: 5000) error equals: #closed
     sock close
     (Erlang gen_tcp) close: client
 
@@ -261,7 +228,9 @@ TestCase subclass: SocketTest
     sock := sock withSocket: (tagged at: 2)
     (Erlang gen_tcp) send: client with: "HELLO"
     sock send: sock recv unwrap
-    self assert: (HandlerHarness textOf: (((Erlang gen_tcp) recv: client with: 0) unwrap)) equals: "HELLO"
+    self
+      assert: (HandlerHarness textOf: (((Erlang gen_tcp) recv: client with: 0) unwrap))
+      equals: "HELLO"
     sock close
     (Erlang gen_tcp) close: client
 
@@ -274,19 +243,15 @@ TestCase subclass: SocketTest
     (Erlang gen_tcp) close: client
     live := TCPTransport peername: sock socket
     retries := 200
-    [live isOk and: [retries > 0]]
-      whileTrue: [
-        // Windows only drops the peer once the socket is read and reports
-        // the abort; until then `peername` keeps answering. Reading is
-        // harmless elsewhere.
-        TCPTransport
-          recv: sock socket
-          length: 0
-          timeout: 0
-        Timer sleep: 5
-        retries := retries - 1
-        live := TCPTransport peername: sock socket
-      ]
+    [live isOk and: [retries > 0]] whileTrue: [
+      // Windows only drops the peer once the socket is read and reports
+      // the abort; until then `peername` keeps answering. Reading is
+      // harmless elsewhere.
+      TCPTransport recv: sock socket length: 0 timeout: 0
+      Timer sleep: 5
+      retries := retries - 1
+      live := TCPTransport peername: sock socket
+    ]
     self assert: live isError
     self assert: (sock peername unwrap at: 2) equals: clientPort
     sock close
@@ -299,9 +264,5 @@ TestCase subclass: SocketTest
       handshakeTimeout: 1000
       silentTerminateOnError: false
     // The raw socket is never touched, so it can be anything.
-    sock := Socket
-      wrap: {#unused}
-      peername: {{1, 2, 3, 4}, 5}
-      handlerConfig: config
-      span: nil
+    sock := Socket wrap: {#unused} peername: {{1, 2, 3, 4}, 5} handlerConfig: config span: nil
     self assert: sock peername unwrap equals: {{1, 2, 3, 4}, 5}

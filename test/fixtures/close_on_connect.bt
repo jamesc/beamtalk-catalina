@@ -4,5 +4,4 @@
 /// `HandleConnection.Closer`.
 RecordingHandler subclass: CloseOnConnect
 
-  handleConnection: _sock :: Socket state: st :: Object -> HandlerResult =>
-    HandlerResult close: st
+  handleConnection: _sock :: Socket state: st :: Object -> HandlerResult => HandlerResult close: st

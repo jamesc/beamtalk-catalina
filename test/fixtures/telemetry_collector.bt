@@ -13,7 +13,28 @@ sealed typed Object subclass: TelemetryCollector
 
   /// Every event Catalina emits.
   class events -> List(List(Symbol)) =>
-    #(#(#catalina, #listener, #start), #(#catalina, #listener, #stop), #(#catalina, #acceptor, #start), #(#catalina, #acceptor, #stop), #(#catalina, #acceptor, #spawn_error), #(#catalina, #acceptor, #econnaborted), #(#catalina, #acceptor, #accept_error), #(#catalina, #acceptor, #emfile), #(#catalina, #connection, #start), #(#catalina, #connection, #stop), #(#catalina, #connection, #exception), #(#catalina, #connection, #ready), #(#catalina, #connection, #async_recv), #(#catalina, #connection, #recv), #(#catalina, #connection, #recv_error), #(#catalina, #connection, #send), #(#catalina, #connection, #send_error), #(#catalina, #connection, #sendfile), #(#catalina, #connection, #sendfile_error), #(#catalina, #connection, #socket_shutdown))
+    #(
+      #(#catalina, #listener, #start),
+      #(#catalina, #listener, #stop),
+      #(#catalina, #acceptor, #start),
+      #(#catalina, #acceptor, #stop),
+      #(#catalina, #acceptor, #spawn_error),
+      #(#catalina, #acceptor, #econnaborted),
+      #(#catalina, #acceptor, #accept_error),
+      #(#catalina, #acceptor, #emfile),
+      #(#catalina, #connection, #start),
+      #(#catalina, #connection, #stop),
+      #(#catalina, #connection, #exception),
+      #(#catalina, #connection, #ready),
+      #(#catalina, #connection, #async_recv),
+      #(#catalina, #connection, #recv),
+      #(#catalina, #connection, #recv_error),
+      #(#catalina, #connection, #send),
+      #(#catalina, #connection, #send_error),
+      #(#catalina, #connection, #sendfile),
+      #(#catalina, #connection, #sendfile_error),
+      #(#catalina, #connection, #socket_shutdown)
+    )
 
   /// Record the events whose metadata names `handler` in the table `name`
   /// (whose name is also the handler id).
@@ -22,13 +43,12 @@ sealed typed Object subclass: TelemetryCollector
       attach: name
       toAll: self events
       do: [:event :measurements :metadata |
-        (metadata at: #handler ifAbsent: [nil]) =:= handler
-          ifTrue: [
-            // `N` is monotonic across processes, so sorting by key restores
-            // emission order.
-            n := Erlang erlang unique_integer: #(#monotonic)
-            Erlang ets insert: name with: {{#catalinaEvent, n}, {event, measurements, metadata}}
-          ]
+        (metadata at: #handler ifAbsent: [nil]) =:= handler ifTrue: [
+          // `N` is monotonic across processes, so sorting by key restores
+          // emission order.
+          n := Erlang erlang unique_integer: #(#monotonic)
+          Erlang ets insert: name with: {{#catalinaEvent, n}, {event, measurements, metadata}}
+        ]
       ]) unwrap
     nil
 
@@ -48,15 +68,6 @@ sealed typed Object subclass: TelemetryCollector
   /// Wait up to three seconds for a `span` `suffix` event; answer the first
   /// one's `{event, measurements, metadata}`, or nil.
   class await: span :: Symbol named: suffix :: Symbol in: name :: Symbol -> Tuple | Nil =>
-    300
-      timesRepeat: [
-        (self
-          events: span
-          named: suffix
-          in: name) isEmpty ifTrue: [Timer sleep: 10]
-      ]
-    found := self
-      events: span
-      named: suffix
-      in: name
+    300 timesRepeat: [(self events: span named: suffix in: name) isEmpty ifTrue: [Timer sleep: 10]]
+    found := self events: span named: suffix in: name
     found isEmpty ifTrue: [nil] ifFalse: [found first]

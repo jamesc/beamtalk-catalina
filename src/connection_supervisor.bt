@@ -18,7 +18,8 @@
 /// ```
 typed DynamicSupervisor(Handler) subclass: ConnectionSupervisor
 
-  childClass -> Class => self config handler
+  childClass -> Class =>
+    self config handler ifNil: [Error signal: "ConnectionSupervisor needs a handler"]
 
   maxChildren -> Integer | Symbol => self config numConnections
 

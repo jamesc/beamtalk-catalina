@@ -27,21 +27,20 @@
 sealed typed Object subclass: TCPTransport
 
   /// Open a listen socket with the resolved options.
-  class listen: port :: Integer options: userOptions :: List(Symbol | Tuple) -> Result(Port | Tuple, Object) =>
-    TransportResult bare: ((Erlang gen_tcp) listen: port with: (TransportOptions unwrapStrings: (self listenOptions: userOptions)))
+  class listen: port :: Integer
+    options: userOptions :: List(Symbol | Tuple) -> Result(Port | Tuple, Object) =>
+    TransportResult
+      bare: ((Erlang gen_tcp)
+        listen: port
+        with: (TransportOptions unwrapStrings: (self listenOptions: userOptions)))
 
   /// The options `listen:options:` passes to `gen_tcp:listen/2`: the
   /// resolved options with `inet_backend`, which must come first, moved to
   /// the front.
   class listenOptions: userOptions :: List(Symbol | Tuple) -> List(Symbol | Tuple) =>
     resolved := TransportOptions resolveOptions: userOptions
-    backend := resolved select: [:option |
-      (TransportOptions keyOf: option) =:= #inet_backend
-    ]
-    backend
-      ++ (resolved reject: [:option |
-        (TransportOptions keyOf: option) =:= #inet_backend
-      ])
+    backend := resolved select: [:option | (TransportOptions keyOf: option) =:= #inet_backend]
+    backend ++ (resolved reject: [:option | (TransportOptions keyOf: option) =:= #inet_backend])
 
   /// Block until a client connects. The accepted socket is passive.
   class accept: listenSocket :: Object -> Result(Port | Tuple, Object) =>
@@ -49,11 +48,13 @@ sealed typed Object subclass: TCPTransport
 
   /// Clear TCP has no handshake.
   class handshake: socket :: Object -> Result(Port | Tuple, Object) =>
-    Result ok: socket
+    open :: Port | Tuple := socket
+    Result ok: open
 
   /// Clear TCP has no handshake, so the timeout is not used.
   class handshake: socket :: Object timeout: _timeout :: Object -> Result(Port | Tuple, Object) =>
-    Result ok: socket
+    open :: Port | Tuple := socket
+    Result ok: open
 
   /// Clear TCP cannot be upgraded.
   class upgrade: _socket :: Object options: _options :: Object -> Result(Port | Tuple, Object) =>
@@ -64,34 +65,34 @@ sealed typed Object subclass: TCPTransport
     TransportResult bare: ((Erlang gen_tcp) controlling_process: socket with: pid)
 
   /// Read up to `length` bytes (0: whatever is available).
-  class recv: socket :: Object length: length :: Integer timeout: timeout :: Object -> Result(Binary, Object) =>
-    TransportResult
-      bare: ((Erlang gen_tcp)
-        recv: socket
-        with: length
-        with: timeout)
+  class recv: socket :: Object
+    length: length :: Integer
+    timeout: timeout :: Object -> Result(Binary, Object) =>
+    TransportResult bare: ((Erlang gen_tcp) recv: socket with: length with: timeout)
 
   /// Send a String or iodata.
   class send: socket :: Object data: data :: Object -> Result(Nil, Object) =>
     TransportResult bare: ((Erlang gen_tcp) send: socket with: (TransportOptions unwrapData: data))
 
   /// Send part of a file with `file:sendfile/5`, closing the file afterwards.
-  class sendfile: socket :: Object filename: filename :: String offset: offset :: Integer length: length :: Integer -> Result(Integer, Object) =>
+  class sendfile: socket :: Object
+    filename: filename :: String
+    offset: offset :: Integer
+    length: length :: Integer -> Result(Integer, Object) =>
     opened := TransportResult bare: ((Erlang file) open: filename with: #(#read, #raw, #binary))
     opened isError ifTrue: [^opened]
     fd := opened value
     [
       TransportResult
-        bare: ((Erlang file)
-          sendfile: fd
-          with: socket
-          with: offset
-          with: length
-          with: #())
-    ] ensure: [(Erlang file) close: fd]
+        bare: ((Erlang file) sendfile: fd with: socket with: offset with: length with: #())
+    ]
+      ensure: [
+        (Erlang file) close: fd
+      ]
 
   /// Read socket options (`inet:getopts/2`).
-  class getopts: socket :: Object options: options :: List(Symbol | Tuple) -> Result(List(Symbol | Tuple), Object) =>
+  class getopts: socket :: Object
+    options: options :: List(Symbol | Tuple) -> Result(List(Symbol | Tuple), Object) =>
     TransportResult bare: ((Erlang inet) getopts: socket with: options)
 
   /// Set socket options (`inet:setopts/2`).
@@ -115,8 +116,7 @@ sealed typed Object subclass: TCPTransport
     TransportResult bare: ((Erlang inet) peername: socket)
 
   /// Clear TCP has no peer certificate.
-  class peercert: _socket :: Object -> Result(Binary, Object) =>
-    Result error: #not_secure
+  class peercert: _socket :: Object -> Result(Binary, Object) => Result error: #not_secure
 
   /// Clear TCP is not secure.
   class isSecure -> Boolean => false

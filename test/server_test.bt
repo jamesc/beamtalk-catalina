@@ -24,11 +24,7 @@ TestCase subclass: ServerTest
   /// Send `data` and answer what comes back.
   echo: data :: String on: client :: Object -> Object =>
     (Erlang gen_tcp) send: client with: data
-    HandlerHarness
-      textOf: (((Erlang gen_tcp)
-        recv: client
-        with: 0
-        with: 1000) unwrap)
+    HandlerHarness textOf: (((Erlang gen_tcp) recv: client with: 0 with: 1000) unwrap)
 
   testStartsAndEchoes =>
     srv := self start: #{#handler => EchoHandler, #numAcceptors => 2}
@@ -39,19 +35,15 @@ TestCase subclass: ServerTest
 
   testTreeShape =>
     srv := self start: #{#handler => EchoHandler, #numAcceptors => 3}
-    self assert: (srv whichChildren collect: [:c |
-      c id
-    ]) equals: #(#listener, #acceptorPool, #shutdownListener)
+    self
+      assert: (srv whichChildren collect: [:c | c id])
+      equals: #(#listener, #acceptorPool, #shutdownListener)
     pool := (srv childWithId: #acceptorPool) unwrap
     @expect dnu
     self assert: (pool whichChildren collect: [:c | c id]) equals: #(1, 2, 3)
     accSup := srv acceptorSupervisors first
-    self assert: (accSup whichChildren collect: [:c |
-      c id
-    ]) equals: #(#connections, #acceptor)
-    self assert: (accSup whichChildren collect: [:c |
-      c status
-    ]) equals: #(#running, #running)
+    self assert: (accSup whichChildren collect: [:c | c id]) equals: #(#connections, #acceptor)
+    self assert: (accSup whichChildren collect: [:c | c status]) equals: #(#running, #running)
     srv stop
 
   testListenerInfoAnswersTheBoundAddress =>
@@ -69,9 +61,7 @@ TestCase subclass: ServerTest
     self echo: "x" on: client
     self assert: srv connectionPids unwrap size equals: 1
     (Erlang gen_tcp) close: client
-    20 timesRepeat: [
-      srv connectionPids unwrap isEmpty ifFalse: [Timer sleep: 10]
-    ]
+    20 timesRepeat: [srv connectionPids unwrap isEmpty ifFalse: [Timer sleep: 10]]
     self assert: srv connectionPids unwrap equals: #()
     srv stop
 
@@ -92,12 +82,7 @@ TestCase subclass: ServerTest
     clientB2 := self connect: portB
     self assert: (self echo: "NEW" on: clientB2) equals: "NEW"
     // a's port is closed.
-    self
-      assert: ((Erlang gen_tcp)
-        connect: {127, 0, 0, 1}
-        with: portA
-        with: #()
-        with: 1000) isError
+    self assert: ((Erlang gen_tcp) connect: {127, 0, 0, 1} with: portA with: #() with: 1000) isError
     #(clientB, clientB2) do: [:c | (Erlang gen_tcp) close: c]
     b stop
 
@@ -130,8 +115,7 @@ TestCase subclass: ServerTest
     self assert: (ServerSupervisor named: #catalinaServerTestNamedDict) unwrap equals: srv
     srv stop
 
-  testInvalidOptionsAreAnError =>
-    self assert: (Catalina start: #{#port => 0}) isError
+  testInvalidOptionsAreAnError => self assert: (Catalina start: #{#port => 0}) isError
 
   testStartErrorIsAnErrorInstance =>
     failure := Catalina start: #{#port => 0}
@@ -175,14 +159,10 @@ TestCase subclass: ServerTest
     srv := self start: #{#handler => EchoHandler, #numAcceptors => 1}
     srv listener unwrap stop
     accSup := srv acceptorSupervisors first
-    20 timesRepeat: [
-      accSup whichChildren last status =:= #stopped ifFalse: [Timer sleep: 10]
-    ]
+    20 timesRepeat: [accSup whichChildren last status =:= #stopped ifFalse: [Timer sleep: 10]]
     self assert: accSup whichChildren last status equals: #stopped
     self assert: (srv restart: accSup child: #acceptor) isOk
-    20 timesRepeat: [
-      accSup whichChildren last status =:= #stopped ifFalse: [Timer sleep: 10]
-    ]
+    20 timesRepeat: [accSup whichChildren last status =:= #stopped ifFalse: [Timer sleep: 10]]
     self assert: accSup whichChildren last status equals: #stopped
     srv stop
 
@@ -195,15 +175,12 @@ TestCase subclass: ServerTest
     self assert: (self echo: "A" on: client) equals: "A"
     srv listener unwrap stop
     accSups := srv acceptorSupervisors
-    50
-      timesRepeat: [
-        (accSups allSatisfy: [:s |
-          s whichChildren last status =:= #stopped
-        ]) ifFalse: [Timer sleep: 10]
+    50 timesRepeat: [
+      (accSups allSatisfy: [:s | s whichChildren last status =:= #stopped]) ifFalse: [
+        Timer sleep: 10
       ]
-    self assert: (accSups collect: [:s |
-      s whichChildren last status
-    ]) equals: #(#stopped, #stopped)
+    ]
+    self assert: (accSups collect: [:s | s whichChildren last status]) equals: #(#stopped, #stopped)
     self assert: (self echo: "B" on: client) equals: "B"
     (Erlang gen_tcp) close: client
     srv stop

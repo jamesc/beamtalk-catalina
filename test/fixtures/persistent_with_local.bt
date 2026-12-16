@@ -9,15 +9,10 @@ RecordingHandler subclass: PersistentWithLocal
   handleData: data :: Object socket: _sock :: Socket state: st :: Object -> HandlerResult =>
     text := HandlerHarness textOf: data
     self scheduleLocal
-    (text startsWith: "start") ifTrue: [
-      HandlerResult continue: st persistentTimeout: 80
-    ] ifFalse: [HandlerResult continue: st]
+    (text startsWith: "start")
+      ifTrue: [HandlerResult continue: st persistentTimeout: 80]
+      ifFalse: [HandlerResult continue: st]
 
-  handleUserInfo: msg :: Object -> Object =>
-    msg =:= #localMessage ifTrue: [self scheduleLocal]
+  handleUserInfo: msg :: Object -> Object => msg =:= #localMessage ifTrue: [self scheduleLocal]
 
-  scheduleLocal -> Object =>
-    Timer
-      send: #localMessage
-      to: self
-      after: 10
+  scheduleLocal -> Object => Timer send: #localMessage to: self after: 10

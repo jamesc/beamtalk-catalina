@@ -10,8 +10,7 @@ sealed typed Object subclass: LegacyTransport
   class listen: port :: Integer options: options :: List -> Result =>
     TCPTransport listen: port options: options
 
-  class accept: listenSocket :: Object -> Result =>
-    TCPTransport accept: listenSocket
+  class accept: listenSocket :: Object -> Result => TCPTransport accept: listenSocket
 
   class handshake: socket :: Object -> Result => Result ok: {#legacy, socket}
 
@@ -22,20 +21,16 @@ sealed typed Object subclass: LegacyTransport
     TCPTransport controllingProcess: socket pid: pid
 
   class recv: socket :: Object length: length :: Integer timeout: timeout :: Object -> Result =>
-    TCPTransport
-      recv: socket
-      length: length
-      timeout: timeout
+    TCPTransport recv: socket length: length timeout: timeout
 
   class send: socket :: Object data: data :: Object -> Result =>
     TCPTransport send: socket data: data
 
-  class sendfile: socket :: Object filename: filename :: String offset: offset :: Integer length: length :: Integer -> Result =>
-    TCPTransport
-      sendfile: socket
-      filename: filename
-      offset: offset
-      length: length
+  class sendfile: socket :: Object
+    filename: filename :: String
+    offset: offset :: Integer
+    length: length :: Integer -> Result =>
+    TCPTransport sendfile: socket filename: filename offset: offset length: length
 
   class getopts: socket :: Object options: options :: List -> Result =>
     TCPTransport getopts: socket options: options
@@ -58,8 +53,7 @@ sealed typed Object subclass: LegacyTransport
 
   class getstat: socket :: Object -> Result => TCPTransport getstat: socket
 
-  class negotiatedProtocol: socket :: Object -> Result =>
-    TCPTransport negotiatedProtocol: socket
+  class negotiatedProtocol: socket :: Object -> Result => TCPTransport negotiatedProtocol: socket
 
   class connectionInformation: socket :: Object -> Result =>
     TCPTransport connectionInformation: socket

@@ -103,9 +103,7 @@ typed Server subclass: Handler
   initialize -> Nil =>
     self.userState := self.handlerOptions
     starter := self.acceptor
-    starter isNil ifFalse: [
-      self.acceptorMonitor := Erlang erlang monitor: #process with: starter
-    ]
+    starter isNil ifFalse: [self.acceptorMonitor := Erlang erlang monitor: #process with: starter]
     nil
 
   // === Callbacks ===
@@ -125,8 +123,7 @@ typed Server subclass: Handler
   /// The connection failed: `reason` is the transport's bare reason, the
   /// `error:state:` reason, or `{exception, stacktrace}` for an error a
   /// callback raised (Elixir's `{error, stacktrace}`).
-  handleError: _reason :: Object socket: _sock :: Socket state: _st :: Object -> Object =>
-    nil
+  handleError: _reason :: Object socket: _sock :: Socket state: _st :: Object -> Object => nil
 
   /// The server is shutting down. The socket is still open.
   handleShutdown: _sock :: Socket state: _st :: Object -> Object => nil
@@ -152,45 +149,37 @@ typed Server subclass: Handler
   // === Messages ===
   sealed handleInfo: msg :: Object -> Object =>
     msg match: [
-      {#catalina_ready, raw, config, span, start} -> self
-        onReady: raw
-        config: config
-        span: span
-        start: start;
-      {#tcp, raw, data} -> self
-        onData: data
-        from: raw
-        message: msg;
-      {#ssl, raw, data} -> self
-        onData: data
-        from: raw
-        message: msg;
+      {
+        #catalina_ready,
+        raw,
+        config,
+        span,
+        start
+      } -> self onReady: raw config: config span: span start: start;
+      {#tcp, raw, data} -> self onData: data from: raw message: msg;
+      {#ssl, raw, data} -> self onData: data from: raw message: msg;
       {#tcp_closed, raw} -> self onClosed: raw message: msg;
       {#ssl_closed, raw} -> self onClosed: raw message: msg;
-      {#tcp_error, raw, reason} -> self
-        onSocketError: reason
-        from: raw
-        message: msg;
-      {#ssl_error, raw, reason} -> self
-        onSocketError: reason
-        from: raw
-        message: msg;
+      {#tcp_error, raw, reason} -> self onSocketError: reason from: raw message: msg;
+      {#ssl_error, raw, reason} -> self onSocketError: reason from: raw message: msg;
       {#catalina_read_timeout, tag} -> self onReadTimeout: tag;
       {#DOWN, ref, #process, _pid, _reason} -> self onDown: ref message: msg;
       _ -> self handleUserInfo: msg
     ]
 
-  onReady: raw :: Port | Tuple config: config :: HandlerConfig span: acceptorSpan :: CatalinaTelemetry | Nil start: start :: Integer -> Nil =>
+  onReady: raw :: Port | Tuple
+    config: config :: HandlerConfig
+    span: acceptorSpan :: CatalinaTelemetry | Nil
+    start: start :: Integer -> Nil =>
     self stopWatchingAcceptor
     transport := config transport
     peer := transport peername: raw
-    peer isError
-      ifTrue: [
-        // The client closed before we got here: nothing to do but close.
-        transport close: raw
-        self stopWith: {#shutdown, {#premature_conn_closing, peer error}}
-        ^nil
-      ]
+    peer isError ifTrue: [
+      // The client closed before we got here: nothing to do but close.
+      transport close: raw
+      self stopWith: {#shutdown, {#premature_conn_closing, peer error}}
+      ^nil
+    ]
     remote :: SocketAddress := peer value
     self processLabel: {#catalina_connection, remote}
     // Asked once per connection: with no handler attached, the span is
@@ -204,35 +193,21 @@ typed Server subclass: Handler
             acceptorSpan
               startChild: #connection
               measurements: #{#monotonic_time => start}
-              metadata: #{
-                #remote_address => remoteAddress,
-                #remote_port => remotePort
-              }
+              metadata: #{#remote_address => remoteAddress, #remote_port => remotePort}
           ]
           ifFalse: [CatalinaTelemetry silent: #connection parent: acceptorSpan]
       ]
-    sock := Socket
-      wrap: raw
-      peername: remote
-      handlerConfig: config
-      span: span
+    sock := Socket wrap: raw peername: remote handlerConfig: config span: span
     shaken := sock handshake
-    shaken isError
-      ifTrue: [
-        // Kept, so `terminate:` closes it and reports the handshake error.
-        self.socket := sock
-        self stopWith: {#shutdown, {#handshake, shaken error}}
-        ^nil
-      ]
+    shaken isError ifTrue: [
+      // Kept, so `terminate:` closes it and reports the handshake error.
+      self.socket := sock
+      self stopWith: {#shutdown, {#handshake, shaken error}}
+      ^nil
+    ]
     ready := shaken value
     self.socket := ready
-    ready isTraced
-      ifTrue: [
-        span
-          event: #ready
-          measurements: #{}
-          metadata: #{}
-      ]
+    ready isTraced ifTrue: [span event: #ready measurements: #{} metadata: #{}]
     // A continuation, so the socket is in state before the callback runs
     // and a raise in it still closes the socket in `terminate:`.
     self continueWith: #runHandleConnection
@@ -244,9 +219,9 @@ typed Server subclass: Handler
   // the callback's field writes (ADR 0133), so each one is inline.
   runHandleConnection -> Nil =>
     sock := self.socket
-    result := [
-      self handleConnection: sock state: self.userState
-    ] on: Exception do: [:e | self raised: e on: sock]
+    result := [self handleConnection: sock state: self.userState]
+      on: Exception
+      do: [:e | self raised: e on: sock]
     self handleContinuation: result
 
   /// The acceptor died between starting this handler and handing it the
@@ -268,57 +243,42 @@ typed Server subclass: Handler
   // A socket message for another socket, or one before the ready message,
   // goes to `handleUserInfo:`.
   onData: data :: Object from: raw :: Port | Tuple message: msg :: Object -> Object =>
-    (self hasField: #socket)
-      ifTrue: [
-        sock := self.socket
-        raw =:= sock socket
-          ifTrue: [
-            sock isTraced ifTrue: [
-              sock untimed: #async_recv measurements: #{#data => data}
-            ]
-            result := [
-              self
-                handleData: data
-                socket: sock
-                state: self.userState
-            ] on: Exception do: [:e | self raised: e on: sock]
-            ^self handleContinuation: result
-          ]
+    (self hasField: #socket) ifTrue: [
+      sock := self.socket
+      raw =:= sock socket ifTrue: [
+        sock isTraced ifTrue: [sock untimed: #async_recv measurements: #{#data => data}]
+        result := [self handleData: data socket: sock state: self.userState]
+          on: Exception
+          do: [:e | self raised: e on: sock]
+        ^self handleContinuation: result
       ]
+    ]
     self handleUserInfo: msg
 
   onClosed: raw :: Port | Tuple message: msg :: Object -> Object =>
     (self hasField: #socket) ifTrue: [
-      raw =:= self.socket socket ifTrue: [
-        ^self stopWith: {#shutdown, #peer_closed}
-      ]
+      raw =:= self.socket socket ifTrue: [^self stopWith: {#shutdown, #peer_closed}]
     ]
     self handleUserInfo: msg
 
   onSocketError: reason :: Object from: raw :: Port | Tuple message: msg :: Object -> Object =>
-    (self hasField: #socket) ifTrue: [
-      raw =:= self.socket socket ifTrue: [^self stopWith: reason]
-    ]
+    (self hasField: #socket) ifTrue: [raw =:= self.socket socket ifTrue: [^self stopWith: reason]]
     self handleUserInfo: msg
 
   /// A callback raised: emit `exception` on the connection span (which
   /// ends it), then re-raise, so the handler crashes as in Elixir.
   raised: error :: Exception on: sock :: Socket -> Never =>
     span := sock telemetrySpan
-    span isNil
-      ifFalse: [
-        // `_exit`, not `_`: a typed wildcard does not parse (BT-5294).
-        kind := error match: [
-          _exit :: ExitError -> #exit;
-          _throw :: ThrowError -> #throw;
-          _ -> #error
-        ]
-        reason := kind =:= #error ifTrue: [error] ifFalse: [error reason]
-        span
-          exceptionKind: kind
-          reason: reason
-          stacktrace: error stackTrace
+    span isNil ifFalse: [
+      // `_exit`, not `_`: a typed wildcard does not parse (BT-5294).
+      kind := error match: [
+        _exit :: ExitError -> #exit;
+        _throw :: ThrowError -> #throw;
+        _ -> #error
       ]
+      reason := kind =:= #error ifTrue: [error] ifFalse: [error reason]
+      span exceptionKind: kind reason: reason stacktrace: error stackTrace
+    ]
     error signal
 
   // === Continuations ===
@@ -349,11 +309,10 @@ typed Server subclass: Handler
 
   switchTransportWith: result :: HandlerResult -> Nil =>
     upgraded := self.socket upgrade: result transport options: result options
-    upgraded isError
-      ifTrue: [
-        self stopWith: {#shutdown, {#upgrade, upgraded error}}
-        ^nil
-      ]
+    upgraded isError ifTrue: [
+      self stopWith: {#shutdown, {#upgrade, upgraded error}}
+      ^nil
+    ]
     self.socket := upgraded value
     // Thousand Island passes an integer here on as a GenServer timeout;
     // Catalina uses it as the read timeout, as `continue:timeout:` does.
@@ -375,9 +334,9 @@ typed Server subclass: Handler
     reason =:= #timeout
       ifTrue: [self stopWith: {#shutdown, #read_timeout}]
       ifFalse: [
-        self.socket silentTerminateOnError ifTrue: [
-          self stopWith: {#shutdown, {#silent_termination, reason}}
-        ] ifFalse: [self stopWith: reason]
+        self.socket silentTerminateOnError
+          ifTrue: [self stopWith: {#shutdown, {#silent_termination, reason}}]
+          ifFalse: [self stopWith: reason]
       ]
     nil
 
@@ -402,10 +361,7 @@ typed Server subclass: Handler
   startTimer: ms :: Integer deadline: deadline :: Integer -> Nil =>
     tag := Reference new
     self.timerTag := tag
-    self.readTimer := Timer
-      send: {#catalina_read_timeout, tag}
-      to: self
-      after: ms
+    self.readTimer := Timer send: {#catalina_read_timeout, tag} to: self after: ms
     self.readDeadline := deadline
     self.timerDeadline := deadline
     nil
@@ -428,11 +384,10 @@ typed Server subclass: Handler
     self.timerTag := nil
     deadline isNil ifTrue: [^nil]
     now := self now
-    now >= deadline
-      ifTrue: [
-        self stopWith: {#shutdown, #read_timeout}
-        ^nil
-      ]
+    now >= deadline ifTrue: [
+      self stopWith: {#shutdown, #read_timeout}
+      ^nil
+    ]
     self startTimer: deadline - now deadline: deadline
 
   now -> Integer => Erlang erlang monotonic_time: #millisecond
@@ -447,56 +402,28 @@ typed Server subclass: Handler
   /// Route the exit reason to its callback, as `handler.ex`'s `terminate/2`.
   end: sock :: Socket for: reason :: Object -> Nil =>
     reason match: [
-      {#shutdown, #read_timeout} -> self
-        end: sock
-        with: #timeout
-        callback: #timeout
-        reason: nil;
-      #shutdown -> self
-        end: sock
-        with: #shutdown
-        callback: #shutdown
-        reason: nil;
-      {#shutdown, {#handshake, r}} -> self
-        end: sock
-        with: r
-        callback: #error
-        reason: r;
-      {#shutdown, {#silent_termination, r}} -> self
-        end: sock
-        with: r
-        callback: #error
-        reason: r;
-      {#shutdown, {#upgrade, r}} -> self
-        end: sock
-        with: r
-        callback: #error
-        reason: r;
-      {#shutdown, r} -> self
-        end: sock
-        with: r
-        callback: #close
-        reason: nil;
-      _ -> self
-        end: sock
-        with: reason
-        callback: #error
-        reason: reason
+      {#shutdown, #read_timeout} -> self end: sock with: #timeout callback: #timeout reason: nil;
+      #shutdown -> self end: sock with: #shutdown callback: #shutdown reason: nil;
+      {#shutdown, {#handshake, r}} -> self end: sock with: r callback: #error reason: r;
+      {#shutdown, {#silent_termination, r}} -> self end: sock with: r callback: #error reason: r;
+      {#shutdown, {#upgrade, r}} -> self end: sock with: r callback: #error reason: r;
+      {#shutdown, r} -> self end: sock with: r callback: #close reason: nil;
+      _ -> self end: sock with: reason callback: #error reason: reason
     ]
     nil
 
   /// Run the closing callback, then close the socket unless `closeLocally`
   /// already has. The callback's answer is ignored.
-  end: sock :: Socket with: closeReason :: Object callback: which :: #timeout | #shutdown | #close | #error reason: reason :: Object -> Nil =>
+  end: sock :: Socket
+    with: closeReason :: Object
+    callback: which :: #timeout | #shutdown | #close | #error
+    reason: reason :: Object -> Nil =>
     st := self.userState
     which match: [
       #timeout -> self handleTimeout: sock state: st;
       #shutdown -> self handleShutdown: sock state: st;
       #close -> self handleClose: sock state: st;
-      _ -> self
-        handleError: reason
-        socket: sock
-        state: st
+      _ -> self handleError: reason socket: sock state: st
     ]
     self.socketClosed ifFalse: [self close: sock reason: closeReason]
     nil
@@ -507,35 +434,28 @@ typed Server subclass: Handler
   /// is closed and the span stopped without a `getstat`.
   close: sock :: Socket reason: closeReason :: Object -> Nil =>
     span := sock telemetrySpan
-    sock isTraced
-      ifFalse: [
-        sock close
-        span isNil ifFalse: [span stop]
-        ^nil
-      ]
+    sock isTraced ifFalse: [
+      sock close
+      span isNil ifFalse: [span stop]
+      ^nil
+    ]
     stats := sock getstat
     sock close
-    span isNil
-      ifFalse: [
-        counters := stats match: [
-          Result ok: values -> self counters: values;
-          Result error: _ -> #{}
-        ]
-        clean := #(#shutdown, #local_closed, #peer_closed) anySatisfy: [:r |
-          r =:= closeReason
-        ]
-        span stopWith: counters metadata: (clean ifTrue: [
-          #{}
-        ] ifFalse: [#{#error => closeReason}])
+    span isNil ifFalse: [
+      counters := stats match: [
+        Result ok: values -> self counters: values;
+        Result error: _ -> #{}
       ]
+      clean := #(#shutdown, #local_closed, #peer_closed) anySatisfy: [:r | r =:= closeReason]
+      span stopWith: counters metadata: (clean ifTrue: [#{}] ifFalse: [#{#error => closeReason}])
+    ]
     nil
 
   /// The `send_oct`, `send_cnt`, `recv_oct` and `recv_cnt` of a `getstat`
   /// answer.
   counters: stats :: List(Tuple(Symbol, Integer)) -> Dictionary(Symbol, Integer) =>
     result := #{}
-    #(#send_oct, #send_cnt, #recv_oct, #recv_cnt)
-      do: [:key |
-        result := result at: key put: (Erlang proplists get_value: key with: stats)
-      ]
+    #(#send_oct, #send_cnt, #recv_oct, #recv_cnt) do: [:key |
+      result := result at: key put: (Erlang proplists get_value: key with: stats)
+    ]
     result

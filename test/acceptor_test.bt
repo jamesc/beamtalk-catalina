@@ -12,23 +12,27 @@ TestCase subclass: AcceptorTest
 
   /// The accept(2) retry list, plus `etimedout` and `einval`.
   transientErrors -> List =>
-    #(#enetdown, #enetunreach, #ehostdown, #ehostunreach, #enonet, #eproto, #enoprotoopt, #eopnotsupp, #etimedout, #einval)
+    #(
+      #enetdown,
+      #enetunreach,
+      #ehostdown,
+      #ehostunreach,
+      #enonet,
+      #eproto,
+      #enoprotoopt,
+      #eopnotsupp,
+      #etimedout,
+      #einval
+    )
 
   start: options :: Dictionary -> ServerSupervisor =>
-    withPort := (options includesKey: #port) ifTrue: [
-      options
-    ] ifFalse: [options at: #port put: 0]
+    withPort := (options includesKey: #port) ifTrue: [options] ifFalse: [options at: #port put: 0]
     (Catalina start: (withPort at: #numAcceptors put: 1)) unwrap
 
-  startFlaky =>
-    self start: #{#handler => EchoHandler, #transport => FlakyTransport}
+  startFlaky => self start: #{#handler => EchoHandler, #transport => FlakyTransport}
 
   startFlakyOn: port :: Integer =>
-    self start: #{
-      #handler => EchoHandler,
-      #transport => FlakyTransport,
-      #port => port
-    }
+    self start: #{#handler => EchoHandler, #transport => FlakyTransport, #port => port}
 
   portOf: srv :: ServerSupervisor -> Integer =>
     port :: Integer := srv listenerInfo unwrap at: 2
@@ -43,20 +47,15 @@ TestCase subclass: AcceptorTest
 
   echo: data :: String on: client :: Object -> Object =>
     (Erlang gen_tcp) send: client with: data
-    HandlerHarness
-      textOf: (((Erlang gen_tcp)
-        recv: client
-        with: 0
-        with: 5000) unwrap)
+    HandlerHarness textOf: (((Erlang gen_tcp) recv: client with: 0 with: 5000) unwrap)
 
   /// The acceptor processes, observed through their supervisors (the
   /// acceptors themselves are never called).
   acceptorPids: srv :: ServerSupervisor -> List =>
-    srv acceptorSupervisors
-      collect: [:accSup |
-        acceptor :: Acceptor := (accSup childWithId: #acceptor) unwrap
-        acceptor pid
-      ]
+    srv acceptorSupervisors collect: [:accSup |
+      acceptor :: Acceptor := (accSup childWithId: #acceptor) unwrap
+      acceptor pid
+    ]
 
   testDescriptorExhaustionDoesNotTakeDownTheAcceptorOrItsConnections =>
     srv := self startFlaky
@@ -99,17 +98,13 @@ TestCase subclass: AcceptorTest
     port := self portOf: srv
     before := self acceptorPids: srv
     // Six in a row: past the acceptor's restart budget.
-    6
-      timesRepeat: [
-        client := self connect: port
-        // The server closes the accepted socket rather than leave it dangling.
-        result := TCPTransport
-          recv: client
-          length: 0
-          timeout: 1000
-        self assert: result error equals: #closed
-        (Erlang gen_tcp) close: client
-      ]
+    6 timesRepeat: [
+      client := self connect: port
+      // The server closes the accepted socket rather than leave it dangling.
+      result := TCPTransport recv: client length: 0 timeout: 1000
+      self assert: result error equals: #closed
+      (Erlang gen_tcp) close: client
+    ]
     self assert: (self acceptorPids: srv) equals: before
     self assert: srv isAlive
     self assert: srv connectionPids unwrap equals: #()
@@ -122,10 +117,7 @@ TestCase subclass: AcceptorTest
     before := self acceptorPids: srv
     rejected := self connect: port
     // A generous bound: on a loaded machine the handoff can take a while.
-    result := TCPTransport
-      recv: rejected
-      length: 0
-      timeout: 5000
+    result := TCPTransport recv: rejected length: 0 timeout: 5000
     self assert: result error equals: #closed
     (Erlang gen_tcp) close: rejected
     accepted := self connect: port

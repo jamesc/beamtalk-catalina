@@ -22,22 +22,16 @@ TestCase subclass: TelemetryCollectorTest
     1
       to: 200
       do: [:_i |
-        Erlang erlang
-          spawn: [
-            Telemetry
-              execute: #(#catalina, #listener, #stop)
-              measurements: #{}
-              metadata: #{#handler => #collectorProbe}
-            Erlang ets insert: name with: {{#done, Erlang erlang unique_integer}, true}
-          ]
+        Erlang erlang spawn: [
+          Telemetry
+            execute: #(#catalina, #listener, #stop)
+            measurements: #{}
+            metadata: #{#handler => #collectorProbe}
+          Erlang ets insert: name with: {{#done, Erlang erlang unique_integer}, true}
+        ]
       ]
     // Each emitter marks itself done after emitting; wait for all 200.
-    [
-      (Erlang ets match_object: name with: {{#done, #_}, #_}) size < 200
-    ] whileTrue: [Timer sleep: 5]
+    [(Erlang ets match_object: name with: {{#done, #_}, #_}) size < 200] whileTrue: [Timer sleep: 5]
     self
-      assert: (TelemetryCollector
-        events: #listener
-        named: #stop
-        in: self tableName) size
+      assert: (TelemetryCollector events: #listener named: #stop in: self tableName) size
       equals: 200

@@ -21,10 +21,7 @@ RecordingHandler subclass: DelegatingHandler
     self protocol handleConnection: sock state: st
 
   handleData: data :: Object socket: sock :: Socket state: st :: Object -> HandlerResult =>
-    self protocol
-      handleData: data
-      socket: sock
-      state: st
+    self protocol handleData: data socket: sock state: st
 
   handleUserInfo: msg :: Object -> Object => self note: {#info, msg}
 

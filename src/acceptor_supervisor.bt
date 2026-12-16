@@ -20,12 +20,15 @@ typed Supervisor subclass: AcceptorSupervisor
 
   childSpecs -> List(SupervisionSpec) =>
     config :: ServerConfig := self args at: #config
-    #((ConnectionSupervisor supervisionSpec withId: #connections withArgs: config), (Acceptor supervisionSpec
-      withId: #acceptor
-      withRestart: #transient
-      withArgs: #{
-        #id => (self args at: #id),
-        #parent => self,
-        #server => (self args at: #server),
-        #config => config
-      }))
+    #(
+      (ConnectionSupervisor supervisionSpec withId: #connections withArgs: config),
+      (Acceptor supervisionSpec
+        withId: #acceptor
+        withRestart: #transient
+        withArgs: #{
+          #id => (self args at: #id),
+          #parent => self,
+          #server => (self args at: #server),
+          #config => config
+        })
+    )

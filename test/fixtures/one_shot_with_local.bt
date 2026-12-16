@@ -14,11 +14,6 @@ RecordingHandler subclass: OneShotWithLocal
       ]
       ifFalse: [HandlerResult continue: st]
 
-  handleUserInfo: msg :: Object -> Object =>
-    msg =:= #localMessage ifTrue: [self scheduleLocal]
+  handleUserInfo: msg :: Object -> Object => msg =:= #localMessage ifTrue: [self scheduleLocal]
 
-  scheduleLocal -> Object =>
-    Timer
-      send: #localMessage
-      to: self
-      after: 10
+  scheduleLocal -> Object => Timer send: #localMessage to: self after: 10

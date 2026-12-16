@@ -23,10 +23,7 @@ TestCase subclass: TelemetryTest
   /// Record `handler`'s events, then start a server for it.
   start: handler :: Handler class options: options :: Dictionary -> Integer =>
     TelemetryCollector attachAll: handler table: self tableName
-    HandlerHarness
-      start: handler
-      options: options
-      table: self tableName
+    HandlerHarness start: handler options: options table: self tableName
 
   start: handler :: Handler class -> Integer => self start: handler options: #{}
 
@@ -38,26 +35,15 @@ TestCase subclass: TelemetryTest
       with: 1000) unwrap
 
   recv: client :: Object -> Object =>
-    result := TCPTransport
-      recv: client
-      length: 0
-      timeout: 3000
-    result isOk ifTrue: [
-      HandlerHarness textOf: result value
-    ] ifFalse: [result error]
+    result := TCPTransport recv: client length: 0 timeout: 3000
+    result isOk ifTrue: [HandlerHarness textOf: result value] ifFalse: [result error]
 
   /// The first `span` `suffix` event, waiting up to three seconds.
   await: span :: Symbol named: suffix :: Symbol -> Tuple | Nil =>
-    TelemetryCollector
-      await: span
-      named: suffix
-      in: self tableName
+    TelemetryCollector await: span named: suffix in: self tableName
 
   count: span :: Symbol named: suffix :: Symbol -> Integer =>
-    (TelemetryCollector
-      events: span
-      named: suffix
-      in: self tableName) size
+    (TelemetryCollector events: span named: suffix in: self tableName) size
 
   measurementsOf: event :: Tuple | Nil -> Dictionary =>
     self deny: event isNil
@@ -74,11 +60,10 @@ TestCase subclass: TelemetryTest
   /// The last element of each `#connection` event's name, in order.
   connectionEventNames -> List(Symbol) =>
     names := #()
-    (TelemetryCollector eventsIn: self tableName)
-      do: [:e |
-        name :: List(Symbol) := e at: 1
-        (name at: 2) =:= #connection ifTrue: [names := names add: name last]
-      ]
+    (TelemetryCollector eventsIn: self tableName) do: [:e |
+      name :: List(Symbol) := e at: 1
+      (name at: 2) =:= #connection ifTrue: [names := names add: name last]
+    ]
     names
 
   // ===== telemetry_test.exs =====
@@ -107,44 +92,24 @@ TestCase subclass: TelemetryTest
     self deny: span enabled
     self assert: span handler equals: TelemetryTest
     self assert: (self isReference: span telemetrySpanContext)
-    _ := span
-      event: #ready
-      measurements: #{}
-      metadata: #{}
-    span
-      untimedEvent: #recv
-      measurements: #{}
-      metadata: #{}
-    _ := span
-      exceptionKind: #error
-      reason: #nope
-      stacktrace: #()
+    _ := span event: #ready measurements: #{} metadata: #{}
+    span untimedEvent: #recv measurements: #{} metadata: #{}
+    _ := span exceptionKind: #error reason: #nope stacktrace: #()
     _ := span stop
     self assert: self connectionEventNames equals: #()
-    sock := Socket
-      wrap: {#unused}
-      peername: nil
-      handlerConfig: HandlerConfig new
-      span: span
+    sock := Socket wrap: {#unused} peername: nil handlerConfig: HandlerConfig new span: span
     self deny: sock isTraced
     self assert: (sock withSpan: parent) isTraced
 
   testSocketOutsideAServerIsNotTraced =>
-    sock := Socket
-      wrap: {#unused}
-      peername: nil
-      handlerConfig: HandlerConfig new
-      span: nil
+    sock := Socket wrap: {#unused} peername: nil handlerConfig: HandlerConfig new span: nil
     self deny: sock isTraced
 
   testHandlerAttachedMidRunReachesLaterConnections =>
     // Started with no collector: the first connection may be silent (or
     // traced for another suite's handler), and either way none of its
     // events reach this table. The one opened after the attach is traced.
-    port := HandlerHarness
-      start: TelemetryEcho
-      options: #{}
-      table: self tableName
+    port := HandlerHarness start: TelemetryEcho options: #{} table: self tableName
     first := self connect: port
     (Erlang gen_tcp) send: first with: "ONE"
     self assert: (self recv: first) equals: "ONE"
@@ -186,10 +151,7 @@ TestCase subclass: TelemetryTest
   testEmfileEvent =>
     port := FlakyTransport freePort
     FlakyTransport acceptResults: #(#emfile) port: port
-    self start: TelemetryEcho options: #{
-      #transport => FlakyTransport,
-      #port => port
-    }
+    self start: TelemetryEcho options: #{#transport => FlakyTransport, #port => port}
     event := self await: #acceptor named: #emfile
     self assert: ((self measurementsOf: event) at: #error) equals: #emfile
     self assert: (self isReference: ((self metadataOf: event) at: #telemetry_span_context))
@@ -197,10 +159,7 @@ TestCase subclass: TelemetryTest
   testAcceptErrorEvent =>
     port := FlakyTransport freePort
     FlakyTransport acceptResults: #(#ehostunreach) port: port
-    self start: TelemetryEcho options: #{
-      #transport => FlakyTransport,
-      #port => port
-    }
+    self start: TelemetryEcho options: #{#transport => FlakyTransport, #port => port}
     event := self await: #acceptor named: #accept_error
     self assert: ((self measurementsOf: event) at: #error) equals: #ehostunreach
 
@@ -215,10 +174,7 @@ TestCase subclass: TelemetryTest
   testOwnershipTransferFailureIsASpawnError =>
     queued := FlakyTransport freePort
     FlakyTransport controllingProcessResults: #(#badarg) port: queued
-    port := self start: TelemetryEcho options: #{
-      #transport => FlakyTransport,
-      #port => queued
-    }
+    port := self start: TelemetryEcho options: #{#transport => FlakyTransport, #port => queued}
     self connect: port
     event := self await: #acceptor named: #spawn_error
     self assert: ((self measurementsOf: event) at: #error) equals: {#controlling_process, #badarg}
@@ -309,9 +265,7 @@ TestCase subclass: TelemetryTest
   testExceptionEventWhenACallbackExits => self assertExceptionEventFor: #exit
 
   assertExceptionEventFor: kind :: Symbol -> Nil =>
-    port := self start: TelemetryRaiser options: #{
-      #handlerOptions => #{#kind => kind}
-    }
+    port := self start: TelemetryRaiser options: #{#handlerOptions => #{#kind => kind}}
     self connect: port
     event := self await: #connection named: #exception
     self assert: ((self measurementsOf: event) at: #duration) >= 0
@@ -336,10 +290,9 @@ TestCase subclass: TelemetryTest
 
   // ===== server_test.exs: telemetry =====
   testSpawnErrorWhenNumConnectionsIsReached =>
-    port := self start: TelemetryEcho options: #{
-      #numConnections => 1,
-      #maxConnectionsRetryWait => 100
-    }
+    port := self
+      start: TelemetryEcho
+      options: #{#numConnections => 1, #maxConnectionsRetryWait => 100}
     client := self connect: port
     other := self connect: port
     (Erlang gen_tcp) send: client with: "HELLO"
@@ -352,7 +305,9 @@ TestCase subclass: TelemetryTest
     listenerStart := self metadataOf: (self await: #listener named: #start)
     acceptorStart := self await: #acceptor named: #start
     acceptorMetadata := self metadataOf: acceptorStart
-    self assert: (acceptorMetadata at: #parent_telemetry_span_context) equals: (listenerStart at: #telemetry_span_context)
+    self
+      assert: (acceptorMetadata at: #parent_telemetry_span_context)
+      equals: (listenerStart at: #telemetry_span_context)
     // Stop the listener first, as the shutdown listener does, so the
     // acceptor sees `closed` and stops its span. In a whole-server `stop`
     // that races with the supervisor killing the acceptor, in Thousand
@@ -395,18 +350,15 @@ TestCase subclass: TelemetryTest
   testExactlyOneStopWhenTheHandshakeFails =>
     port := self
       start: TelemetryEcho
-      options: #{
-        #transport => SSLTransport,
-        #transportOptions => HandlerHarness tlsServerOptions
-      }
+      options: #{#transport => SSLTransport, #transportOptions => HandlerHarness tlsServerOptions}
     attempt := HandlerHarness
       tlsConnect: port
-      options: #({#ciphers, #(#{
-        #cipher => #rc4_128,
-        #key_exchange => #rsa,
-        #mac => #md5,
-        #prf => #default_prf
-      })})
+      options: #(
+        {
+          #ciphers,
+          #(#{#cipher => #rc4_128, #key_exchange => #rsa, #mac => #md5, #prf => #default_prf})
+        }
+      )
     self assert: attempt isError
     self deny: (self await: #connection named: #stop) isNil
     Timer sleep: 300

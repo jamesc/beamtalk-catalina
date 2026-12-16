@@ -62,7 +62,17 @@ typed Server subclass: Acceptor
   /// Errors `accept(2)` documents as retryable: conditions of one incoming
   /// connection, not of the listener.
   class sealed transientErrors -> List(Symbol) =>
-    #(#enetdown, #enetunreach, #ehostdown, #ehostunreach, #enonet, #eproto, #enoprotoopt, #eopnotsupp, #etimedout)
+    #(
+      #enetdown,
+      #enetunreach,
+      #ehostdown,
+      #ehostunreach,
+      #enonet,
+      #eproto,
+      #enoprotoopt,
+      #eopnotsupp,
+      #etimedout
+    )
 
   /// How long to pause when file descriptors run out (as Ranch does).
   class sealed fdExhaustionWait -> Integer => 100
@@ -80,16 +90,14 @@ typed Server subclass: Acceptor
   /// `AcceptorSupervisor` gives up and takes the whole acceptor tree with it.
   attach -> Nil =>
     acquired := Result tryDo: [self acquire]
-    acquired isError
-      ifTrue: [
-        self.server listener isError
-          ifTrue: [
-            self stop
-            ^nil
-          ]
-        acquired unwrap
+    acquired isError ifTrue: [
+      self.server listener isError ifTrue: [
+        self stop
         ^nil
       ]
+      acquired unwrap
+      ^nil
+    ]
     self acceptNext
 
   /// The fallible part of `attach`: everything that needs the listener.
@@ -120,14 +128,13 @@ typed Server subclass: Acceptor
   /// `attach` sends the first `#accept`, so the socket is set; an `#accept`
   /// from anywhere else before that is ignored.
   acceptOnce -> Nil =>
-    (self hasField: #listenSocket)
-      ifTrue: [
-        result := self.config transport accept: self.listenSocket
-        result match: [
-          Result ok: raw -> self onAccepted: raw;
-          Result error: reason -> self onAcceptError: reason
-        ]
+    (self hasField: #listenSocket) ifTrue: [
+      result := self.config transport accept: self.listenSocket
+      result match: [
+        Result ok: raw -> self onAccepted: raw;
+        Result error: reason -> self onAcceptError: reason
       ]
+    ]
     nil
 
   onAccepted: rawSocket :: Port | Tuple -> Nil =>
@@ -147,60 +154,36 @@ typed Server subclass: Acceptor
   /// `spawn_error`, with the reason unless the server was full.
   spawnError: reason :: Object -> Nil =>
     reason match: [
-      #too_many_connections -> self.span
-        event: #spawn_error
-        measurements: #{}
-        metadata: #{};
-      {#spawn_error, r} -> self.span
-        event: #spawn_error
-        measurements: #{#error => r}
-        metadata: #{};
-      _ -> self.span
-        event: #spawn_error
-        measurements: #{#error => reason}
-        metadata: #{}
+      #too_many_connections -> self.span event: #spawn_error measurements: #{} metadata: #{};
+      {#spawn_error, r} -> self.span event: #spawn_error measurements: #{#error => r} metadata: #{};
+      _ -> self.span event: #spawn_error measurements: #{#error => reason} metadata: #{}
     ]
     nil
 
   /// `reason` is the transport's bare reason (`Transport`).
   onAcceptError: reason :: Object -> Nil =>
-    reason =:= #closed
-      ifTrue: [
-        _ := self.span stopWith: #{#connections => self.count} metadata: #{}
-        self stop
-        ^nil
-      ]
+    reason =:= #closed ifTrue: [
+      _ := self.span stopWith: #{#connections => self.count} metadata: #{}
+      self stop
+      ^nil
+    ]
     (reason isKindOf: Symbol) ifFalse: [^self unexpected: reason]
-    (#(#econnaborted, #einval) includes: reason)
-      ifTrue: [
-        _ := self.span
-          event: reason
-          measurements: #{}
-          metadata: #{}
-        ^self acceptNext
-      ]
-    (Acceptor transientErrors includes: reason)
-      ifTrue: [
-        _ := self.span
-          event: #accept_error
-          measurements: #{#error => reason}
-          metadata: #{}
-        ^self acceptNext
-      ]
-    (#(#emfile, #enfile) includes: reason)
-      ifTrue: [
-        _ := self.span
-          event: #emfile
-          measurements: #{#error => reason}
-          metadata: #{}
-        Timer sleep: Acceptor fdExhaustionWait
-        ^self acceptNext
-      ]
+    (#(#econnaborted, #einval) includes: reason) ifTrue: [
+      _ := self.span event: reason measurements: #{} metadata: #{}
+      ^self acceptNext
+    ]
+    (Acceptor transientErrors includes: reason) ifTrue: [
+      _ := self.span event: #accept_error measurements: #{#error => reason} metadata: #{}
+      ^self acceptNext
+    ]
+    (#(#emfile, #enfile) includes: reason) ifTrue: [
+      _ := self.span event: #emfile measurements: #{#error => reason} metadata: #{}
+      Timer sleep: Acceptor fdExhaustionWait
+      ^self acceptNext
+    ]
     self unexpected: reason
 
   /// Anything else is a fault: crash, so the supervisor restarts us.
   unexpected: reason :: Object -> Nil =>
-    _ := self.span stopWith: #{
-      #connections => self.count
-    } metadata: #{#error => reason}
+    _ := self.span stopWith: #{#connections => self.count} metadata: #{#error => reason}
     Error signal: "Unexpected error in accept: " ++ reason printString
