@@ -1,8 +1,15 @@
 // Copyright 2026 James Casey
 // SPDX-License-Identifier: Apache-2.0
 
-/// `LongerOneShotTimeout`: "ping" sets a 400 ms one-shot timeout.
+/// `LongerOneShotTimeout`: "ping" sets a 400 ms one-shot timeout. Logs
+/// `{#data, t}` and `{#timedOutAt, t}` in monotonic microseconds, so a test
+/// can check the time between them from the server's clock.
 RecordingHandler subclass: LongerOneShot
 
   handleData: _data :: Object socket: _sock :: Socket state: st :: Object -> HandlerResult =>
+    self note: {#data, self microsNow}
     HandlerResult continue: st timeout: 400
+
+  handleTimeout: sock :: Socket state: st :: Object -> Object =>
+    self note: {#timedOutAt, self microsNow}
+    super handleTimeout: sock state: st

@@ -1,9 +1,16 @@
 // Copyright 2026 James Casey
 // SPDX-License-Identifier: Apache-2.0
 
-/// `EchoWithTimeout`.
+/// `EchoWithTimeout`. Logs `{#data, t}` for each message and `{#timedOutAt, t}`
+/// when the read timeout fires (`t` in monotonic microseconds), so a test can
+/// check the timer from the server's clock rather than the client's.
 RecordingHandler subclass: EchoWithTimeout
 
   handleData: data :: Object socket: sock :: Socket state: st :: Object -> HandlerResult =>
+    self note: {#data, self microsNow}
     sock send: data
     HandlerResult continue: st
+
+  handleTimeout: sock :: Socket state: st :: Object -> Object =>
+    self note: {#timedOutAt, self microsNow}
+    super handleTimeout: sock state: st

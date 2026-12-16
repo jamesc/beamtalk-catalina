@@ -56,6 +56,39 @@ TestCase subclass: HandlerTest
     entry := HandlerHarness entry: #exit in: self tableName
     entry isNil ifTrue: [nil] ifFalse: [entry at: 2]
 
+  /// Send "ping" and read the echo until `ms` have passed. Answers true if
+  /// the connection closed first. The client is paced by the server's echo,
+  /// not by a sleep, so each gap is one round trip. A stall on a loaded
+  /// runner can still make one gap exceed the read timeout, and the server
+  /// is then right to close; the callers check from the server's clock that
+  /// it only ever did so after a full timeout of silence (BT-6147, BT-6381).
+  pingLoopFor: ms :: Integer on: client :: Object -> Boolean =>
+    started := self millis
+    closed := false
+    [closed not and: [self millis - started < ms]] whileTrue: [
+      self send: "ping" to: client
+      (self recv: client) =:= "ping" ifFalse: [closed := true]
+    ]
+    closed
+
+  /// The `#data` times logged by the server, in microseconds, oldest first.
+  dataTimes -> List(Integer) =>
+    (HandlerHarness entries: #data in: self tableName) collect: [:e | e at: 2]
+
+  /// Microseconds the server's read timeout fired after its last message,
+  /// waiting for the timeout to be logged; nil if it never was.
+  idleBeforeTimeout -> Integer | Nil =>
+    entry := HandlerHarness entry: #timedOutAt in: self tableName
+    entry isNil ifTrue: [^nil]
+    (entry at: 2) - self dataTimes last
+
+  /// True if the server has not timed out, or did so only after at least
+  /// `ms` of silence since its last message: the read timeout never fires
+  /// early. Does not wait for a timeout that has not happened.
+  timedOutOnlyAfterIdle: ms :: Integer -> Boolean =>
+    entry := HandlerHarness findEntry: #timedOutAt in: self tableName
+    entry isNil or: [(entry at: 2) - self dataTimes last >= (ms * 1000)]
+
   handlerEntry => HandlerHarness entry: #handler in: self tableName
 
   // ===== state passing =====
@@ -235,13 +268,10 @@ TestCase subclass: HandlerTest
     // fewer round trips, not longer gaps.
     port := self start: EchoWithTimeout options: #{#readTimeout => 1000}
     client := self connect: port
-    started := self millis
-    [self millis - started < 1200] whileTrue: [
-      self send: "ping" to: client
-      self assert: (self recv: client) equals: "ping"
-    ]
-    self assert: (self recv: client within: 10) equals: #timeout
-    self deny: (self log includes: #timeout)
+    self pingLoopFor: 1200 on: client
+    // Checked on the server's clock: it timed out only after a full read
+    // timeout of silence, never while the pings were arriving.
+    self assert: (self timedOutOnlyAfterIdle: 1000)
 
   testSyncRecvTimesOutAfterReadTimeout =>
     port := self start: SyncReadTimeout options: #{#readTimeout => 50}
@@ -331,13 +361,13 @@ TestCase subclass: HandlerTest
     // machine does fewer round trips, not longer gaps.
     port := self start: EchoWithTimeout options: #{#readTimeout => 400}
     client := self connect: port
-    started := self millis
-    [self millis - started < 900] whileTrue: [
-      self send: "ping" to: client
-      self assert: (self recv: client) equals: "ping"
-    ]
-    self assert: (self recv: client) equals: #closed
+    closedMidLoop := self pingLoopFor: 900 on: client
+    closedMidLoop ifFalse: [self assert: (self recv: client) equals: #closed]
     self assert: (self awaitLogged: #timeout)
+    // On the server's clock: the timeout fired a full read timeout after the
+    // last message, so the timer was reset by each one. A timer that ran
+    // from the connection's start would have fired earlier than that.
+    self assert: self idleBeforeTimeout >= 400000
 
   testOneShotTimeoutIgnoresLocalMessages =>
     port := self start: OneShotWithLocal options: #{#readTimeout => 5000}
@@ -359,9 +389,11 @@ TestCase subclass: HandlerTest
     port := self start: LongerOneShot options: #{#readTimeout => 100}
     client := self connect: port
     self send: "ping" to: client
-    self assert: (self recv: client within: 250) equals: #timeout
     self assert: (self recv: client) equals: #closed
     self assert: (self awaitLogged: #timeout)
+    // On the server's clock: the 400 ms one-shot timeout ran in full, not the
+    // 100 ms global one.
+    self assert: self idleBeforeTimeout >= 400000
 
   testAnInfinityOneShotTimeoutDisablesTheReadTimeout =>
     port := self start: InfinityOneShot options: #{#readTimeout => 100}
