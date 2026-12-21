@@ -48,7 +48,7 @@ TestCase subclass: HandlerTest
 
   millis -> Integer => Erlang erlang monotonic_time: #millisecond
 
-  log -> List => HandlerHarness logIn: self tableName
+  log -> List(Object) => HandlerHarness logIn: self tableName
 
   /// Wait up to three seconds for `event` to be logged.
   awaitLogged: event -> Boolean =>
