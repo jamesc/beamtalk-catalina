@@ -46,14 +46,14 @@ TestCase subclass: TelemetryTest
   count: span :: Symbol named: suffix :: Symbol -> Integer =>
     (TelemetryCollector events: span named: suffix in: self tableName) size
 
-  measurementsOf: event :: Tuple | Nil -> Dictionary =>
+  measurementsOf: event :: Tuple | Nil -> Dictionary(Symbol, Dynamic) =>
     self deny: event isNil
-    m :: Dictionary := event at: 2
+    m :: Dictionary(Symbol, Dynamic) := event at: 2
     m
 
-  metadataOf: event :: Tuple | Nil -> Dictionary =>
+  metadataOf: event :: Tuple | Nil -> Dictionary(Symbol, Dynamic) =>
     self deny: event isNil
-    m :: Dictionary := event at: 3
+    m :: Dictionary(Symbol, Dynamic) := event at: 3
     m
 
   isReference: value :: Object -> Boolean => value isKindOf: Reference

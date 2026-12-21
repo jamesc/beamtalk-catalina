@@ -6,7 +6,7 @@
 Handler subclass: TelemetryRaiser
 
   handleConnection: _sock :: Socket state: st :: Object -> HandlerResult =>
-    options :: Dictionary := st
+    options :: Dictionary(Symbol, Symbol) := st
     kind := options at: #kind
     kind =:= #throw ifTrue: [Erlang erlang throw: "nope"]
     kind =:= #exit ifTrue: [Erlang erlang exit: "nope"]
