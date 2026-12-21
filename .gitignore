@@ -10,3 +10,6 @@
 *.swo
 
 .worktrees/
+
+# Erlang VM crash dumps
+erl_crash.dump
