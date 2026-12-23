@@ -201,7 +201,7 @@ sealed typed Object subclass: SSLTransport
     // String, not the socket's bytes.
     answer := TransportResult bare: ((Erlang ssl) negotiated_protocol: socket)
     answer isOk ifFalse: [^answer]
-    bytes :: Binary := answer value
+    bytes := answer value
     Result ok: bytes asStringUnchecked
 
   /// `ssl:connection_information/1`: protocol, cipher suite and so on.
