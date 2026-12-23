@@ -5,6 +5,7 @@
 name = "catalina"
 version = "0.2.10"
 description = "Pure-Beamtalk socket server, a port of Thousand Island"
+min-beamtalk = "0.10.0"
 
 [dependencies]
 
