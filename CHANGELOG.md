@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.11
 
-The next release needs Beamtalk 0.10.0 or later (`min-beamtalk`); 0.9.0 is not supported.
+Patch release. It needs Beamtalk 0.10.0 or later (`min-beamtalk`); 0.9.0 is not supported. Until 0.10.0 is released, use a `nightly` or `edge` build.
 
-A start that fails because the listen sockets cannot open now raises `ListenerError`, an `Error` whose `reason` is the transport's (`#eaddrinuse`, `#eaddrnotavail`, `#eacces`, ...). Before, the reason was only in the text, which is unchanged. A failed start's own error has the `ListenerError` as its `reason` on builds that keep one (edge; nightly 2026-12-22 keeps none). The acceptor's "Unexpected error in accept" error now has the accept error as its `reason` too (BT-7017).
+A start that fails because the listen sockets cannot open now raises `ListenerError`, an `Error` whose `reason` is the transport's (`#eaddrinuse`, `#eaddrnotavail`, `#eacces`, ...). Before, the reason was only in the text, which is unchanged. A failed start's own error has the `ListenerError` as its `reason` on edge builds and from the first nightly after 2026-12-22. The acceptor's "Unexpected error in accept" error now has the accept error as its `reason` too (BT-7017).
 
 ## 0.2.10
 
