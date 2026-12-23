@@ -14,8 +14,8 @@ builds on it.
 beamtalk deps add catalina --git https://github.com/jamesc/beamtalk-catalina
 ```
 
-It needs OTP 28 and a Beamtalk build that includes the stdlib work tracked in
-BT-3957 (CI uses the `nightly` build).
+It needs OTP 28 and Beamtalk 0.10.0 or later (`min-beamtalk`). Until 0.10.0
+is released, that means a `nightly` or `edge` build of it (CI uses `nightly`).
 
 ## Usage
 
