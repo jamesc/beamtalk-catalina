@@ -179,4 +179,4 @@ typed Server subclass: Acceptor
   /// Anything else is a fault: crash, so the supervisor restarts us.
   unexpected: reason :: Object -> Nil =>
     _ := self.span stopWith: #{#connections => self.count} metadata: #{#error => reason}
-    Error signal: "Unexpected error in accept: " ++ reason printString
+    Error signal: "Unexpected error in accept: " ++ reason printString reason: reason

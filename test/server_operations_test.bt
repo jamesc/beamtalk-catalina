@@ -299,6 +299,7 @@ TestCase subclass: ServerOperationsTest
     self assert: (HandlerHarness await: {#opt, Result ok: #({#mode, #binary})} in: self tableName)
 
   testTcpErlangStyleBareOptions =>
+    HostPlatform hasIPv6 ifFalse: [self skip: "this machine has no IPv6"]
     port := self start: EchoHandler options: #{#transportOptions => #(#inet6)}
     client := ((Erlang gen_tcp)
       connect: {0, 0, 0, 0, 0, 0, 0, 1}
@@ -318,6 +319,7 @@ TestCase subclass: ServerOperationsTest
       assert: (HandlerHarness await: {#opt, Result ok: #({#send_timeout, 1230})} in: self tableName)
 
   testTcpDictionaryAtomOption =>
+    HostPlatform hasIPv6 ifFalse: [self skip: "this machine has no IPv6"]
     port := self start: EchoHandler options: #{#transportOptions => #{#inet6 => true}}
     client := ((Erlang gen_tcp)
       connect: {0, 0, 0, 0, 0, 0, 0, 1}

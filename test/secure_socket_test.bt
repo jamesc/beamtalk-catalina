@@ -146,6 +146,7 @@ TestCase subclass: SecureSocketTest
 
   testErlangStyleBareOptions =>
     // `inet6` makes the listener IPv6, so connect to ::1.
+    HostPlatform hasIPv6 ifFalse: [self skip: "this machine has no IPv6"]
     port := self start: EchoHandler options: #{#transportOptions => #(#inet6)}
     Erlang application ensure_all_started: #ssl
     client := (SSLTransport handshaken: ((Erlang ssl)

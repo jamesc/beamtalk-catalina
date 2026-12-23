@@ -7,7 +7,8 @@
 /// It opens `numListenSockets` sockets when it starts. Sockets after the
 /// first bind to the port the first one actually got, so port 0 works with
 /// several sockets (`reuseport`). If any socket fails to open, the ones
-/// already open are closed and the start fails with the transport's error.
+/// already open are closed and the start fails with a `ListenerError`, whose
+/// `reason` is the transport's.
 ///
 /// On Windows, which has no `SO_REUSEPORT`, more than one listen socket
 /// fails the start with `enotsup` before any socket opens.
@@ -133,6 +134,8 @@ typed Actor subclass: Listener
       ifTrue: [info at: 2]
       ifFalse: [self.config port]
 
-  /// Fail the start with the transport's reason.
+  /// Fail the start with a `ListenerError` carrying the transport's reason.
   failWith: reason :: Object -> Nil =>
-    Error signal: "Listener could not open its sockets: " ++ reason printString
+    ListenerError
+      signal: "Listener could not open its sockets: " ++ reason printString
+      reason: reason

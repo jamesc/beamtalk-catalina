@@ -1,0 +1,23 @@
+// Copyright 2026 James Casey
+// SPDX-License-Identifier: Apache-2.0
+
+/// ListenerError — a `Listener` could not open its sockets.
+///
+/// `reason` is the transport's bare reason: `#eaddrinuse` (the port is
+/// taken), `#eaddrnotavail` (the address is not this machine's), `#eacces`
+/// (no permission), and so on. It prints as its message alone, without the
+/// `Reason:` line other errors add: the message already names the reason.
+///
+/// A failed start answers or raises the runtime's own error, whose `reason`
+/// is this one. Some Beamtalk builds (nightly 2026-12-22) keep no `reason`
+/// on a failed start; there the reason is only in the text.
+///
+/// ## Examples
+/// ```beamtalk
+/// failed := (Catalina start: #{#port => 80, #handler => EchoHandler}) error
+/// cause := failed reason   // => a ListenerError
+/// cause reason             // => #eacces
+/// ```
+typed Error subclass: ListenerError
+
+  printString -> String => self message

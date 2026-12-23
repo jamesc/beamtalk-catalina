@@ -61,6 +61,13 @@ Island. Anything not listed is internal.
 **Starting and running a server** (`Catalina`, `ServerSupervisor`):
 
 - `Catalina start: options -> Result(ServerSupervisor, Error)`.
+- When the listen sockets cannot open, the cause is a `ListenerError`, whose
+  `reason` is the transport's (`#eaddrinuse`, `#eaddrnotavail`, `#eacces`,
+  ...). The start's error keeps it as its `reason`, so `error reason reason`
+  is that Symbol; so does the error `Listener spawnWith:` or
+  `ServerSupervisor spawnWith:` raises. Some Beamtalk builds (nightly
+  2026-12-22) keep no `reason` on a failed start: `error reason` is nil
+  there, and the reason is only in the text.
 - `srv listenerInfo -> Result({ip, port})`, `connectionPids`, `status`
   (`#running`/`#suspended`), `info` (`#status`, `#localInfo`,
   `#activeConnections`), `suspend`, `resume`, `stop`, `stop: ms`.
@@ -146,6 +153,7 @@ itself (BT-4052).
 | `ServerSupervisor` | one server: `listenerInfo`, `connectionPids`, `status`, `info`, `suspend`, `resume`, `stop:` | `Server` and the `ThousandIsland` functions |
 | `Handler`, `HandlerResult` | the per-connection process and its callbacks' answers | `Handler` |
 | `Socket` | a connection as a handler sees it | `Socket` |
+| `ListenerError` | why the listen sockets could not open | the `{:error, reason}` of a failed start |
 | `Transport`, `TCPTransport`, `SSLTransport` | the transports | `Transport`, `Transports.TCP`, `Transports.SSL` |
 | `TransportOptions`, `TransportResult` | listen options; bare error reasons | `Transport.resolve_options/1` |
 | `CatalinaTelemetry`, `CatalinaLogger` | telemetry spans and events; logging them | `Telemetry`, `Logger` |
