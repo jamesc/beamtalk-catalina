@@ -121,6 +121,16 @@ TestCase subclass: AcceptorTest
     (Erlang gen_tcp) close: accepted
     srv stop
 
+  testAnUnexpectedAcceptErrorCarriesItsReason =>
+    // `BusyTransport` never blocks in `accept:`, so the acceptor takes calls.
+    srv := self start: #{#handler => EchoHandler, #transport => BusyTransport}
+    accSup := srv acceptorSupervisors first
+    acceptor :: Acceptor := (accSup childWithId: #acceptor) unwrap
+    failed := (Result tryDo: [acceptor unexpected: #something_new]) error
+    self assert: failed message equals: "Unexpected error in accept: #something_new"
+    self assert: failed reason equals: #something_new
+    srv stop
+
   testAnUnexpectedAcceptErrorRestartsTheAcceptor =>
     srv := self startFlaky
     port := self portOf: srv

@@ -1,0 +1,8 @@
+// Copyright 2026 James Casey
+// SPDX-License-Identifier: Apache-2.0
+
+/// A transport whose `listen:options:` is refused for lack of permission.
+sealed typed Object subclass: DeniedTransport
+
+  class listen: _port :: Integer options: _options :: List -> Result =>
+    Result error: #eacces
