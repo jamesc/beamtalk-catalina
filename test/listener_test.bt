@@ -49,32 +49,37 @@ TestCase subclass: ListenerTest
     ]
     listener stop
 
-  /// The `reason` of `failed`, a start's error, is the `ListenerError`.
-  assertStartError: failed :: Exception gives: reason :: Symbol -> Nil =>
-    self assert: (failed printString
-      includesSubstring: "could not open its sockets: #{reason asString}"
-    )
-    cause := failed reason
-    cause isNil ifTrue: [self skip: "this Beamtalk build keeps no `reason` on a failed start"]
-    cause match: [
-      listenerError :: ListenerError -> self assert: listenerError reason equals: reason;
-      other -> self fail: "not a ListenerError: {other printString}"
+  /// What each build can give. Every build names the reason in the start
+  /// error's text. Edge also keeps the `ListenerError` as that error's
+  /// `reason`; the nightly of 2026-12-22 keeps no `reason` on any failed spawn
+  /// or supervisor start, so there the text is checked and the test is
+  /// skipped, saying so. A build that keeps it for one way of starting must
+  /// keep it for all of them.
+  assertStartErrors: errors :: List(Exception) give: reason :: Symbol -> Nil =>
+    text := "could not open its sockets: #{reason asString}"
+    errors do: [:failed | self assert: (failed printString includesSubstring: text)]
+    (errors allSatisfy: [:failed | failed reason isNil])
+      ifTrue: [self skip: "this Beamtalk build keeps no `reason` on a failed start"]
+    errors do: [:failed |
+      failed reason match: [
+        listenerError :: ListenerError -> self assert: listenerError reason equals: reason;
+        other -> self fail: "not a ListenerError: {other printString}"
+      ]
     ]
 
   /// Each way of starting, with `options` that stop the sockets opening.
   assertStartWith: options :: Dictionary gives: reason :: Symbol -> Nil =>
     config := self config: options
     spawned := Result tryDo: [Listener spawnWith: #{#config => config}]
-    self assertStartError: spawned error gives: reason
     supervised := Result tryDo: [ServerSupervisor spawnWith: config]
-    self assertStartError: supervised error gives: reason
     started := Catalina start: (options at: #handler put: ListenerTest)
-    self assertStartError: started error gives: reason
     named := Catalina start: ((options at: #handler put: ListenerTest)
       at: #supervisorOptions
       put: #{#name => #catalinaListenerTest}
     )
-    self assertStartError: named error gives: reason
+    self
+      assertStartErrors: #(spawned error, supervised error, started error, named error)
+      give: reason
 
   testATakenPortGivesItsReason =>
     ls := ((Erlang gen_tcp) listen: 0 with: #()) unwrap
