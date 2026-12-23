@@ -1,0 +1,15 @@
+// Copyright 2026 James Casey
+// SPDX-License-Identifier: Apache-2.0
+
+/// A transport whose `accept:` answers a transient error at once, so an
+/// acceptor retries without ever blocking and still takes calls.
+sealed typed Object subclass: BusyTransport
+
+  class listen: port :: Integer options: _options :: List -> Result =>
+    (Erlang gen_tcp) listen: port with: #(#binary, {#active, false})
+
+  class sockname: socket :: Object -> Result => (Erlang inet) sockname: socket
+
+  class close: socket :: Object -> Result => (Erlang gen_tcp) close: socket
+
+  class accept: _listenSocket :: Object -> Result => Result error: #eproto

@@ -33,6 +33,73 @@ TestCase subclass: ListenerTest
     self assert: (result error printString includesSubstring: "eaddrinuse")
     (Erlang gen_tcp) close: ls
 
+  // ===== the reason of a failed start =====
+
+  /// A live listener told to fail, as `openSockets` tells it: the caller gets
+  /// the raised error itself, on every build.
+  testAFailureCarriesItsReason =>
+    listener := Listener spawnWith: #{#config => (self configFor: 0)}
+    #(#eaddrinuse, #eaddrnotavail, #eacces) do: [:reason |
+      failed := (Result tryDo: [listener failWith: reason]) error
+      text := "Listener could not open its sockets: #{reason asString}"
+      self assert: failed class equals: ListenerError
+      self assert: failed reason equals: reason
+      self assert: failed message equals: text
+      self assert: failed printString equals: text
+    ]
+    listener stop
+
+  /// What each build can give. Every build names the reason in the start
+  /// error's text. Edge also keeps the `ListenerError` as that error's
+  /// `reason`; the nightly of 2026-12-22 keeps no `reason` on any failed spawn
+  /// or supervisor start, so there the text is checked and the test is
+  /// skipped, saying so. A build that keeps it for one way of starting must
+  /// keep it for all of them.
+  assertStartErrors: errors :: List(Exception) give: reason :: Symbol -> Nil =>
+    text := "could not open its sockets: #{reason asString}"
+    errors do: [:failed | self assert: (failed printString includesSubstring: text)]
+    (errors allSatisfy: [:failed | failed reason isNil])
+      ifTrue: [self skip: "this Beamtalk build keeps no `reason` on a failed start"]
+    errors do: [:failed |
+      failed reason match: [
+        listenerError :: ListenerError -> self assert: listenerError reason equals: reason;
+        other -> self fail: "not a ListenerError: {other printString}"
+      ]
+    ]
+
+  /// Each way of starting, with `options` that stop the sockets opening.
+  assertStartWith: options :: Dictionary gives: reason :: Symbol -> Nil =>
+    config := self config: options
+    spawned := Result tryDo: [Listener spawnWith: #{#config => config}]
+    supervised := Result tryDo: [ServerSupervisor spawnWith: config]
+    started := Catalina start: (options at: #handler put: ListenerTest)
+    named := Catalina start: ((options at: #handler put: ListenerTest)
+      at: #supervisorOptions
+      put: #{#name => #catalinaListenerTest}
+    )
+    self
+      assertStartErrors: #(spawned error, supervised error, started error, named error)
+      give: reason
+
+  testATakenPortGivesItsReason =>
+    ls := ((Erlang gen_tcp) listen: 0 with: #()) unwrap
+    port := ((Erlang inet) port: ls) unwrap
+    self
+      assertStartWith: #{#port => port, #transportOptions => #({#reuseaddr, false})}
+      gives: #eaddrinuse
+    (Erlang gen_tcp) close: ls
+
+  testAForeignAddressGivesItsReason =>
+    // 192.0.2.1 is TEST-NET-1 (RFC 5737): no machine's own address.
+    self
+      assertStartWith: #{#port => 0, #transportOptions => #({#ip, {192, 0, 2, 1}})}
+      gives: #eaddrnotavail
+
+  testAMissingPermissionGivesItsReason =>
+    // A transport that refuses, since root (and macOS or Windows) may bind
+    // any port.
+    self assertStartWith: #{#port => 80, #transport => DeniedTransport} gives: #eacces
+
   testStartsWithOneSocketAndItsLocalInfo =>
     port := self freePort
     listener := Listener spawnWith: #{#config => (self configFor: port)}

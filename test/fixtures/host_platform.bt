@@ -11,3 +11,10 @@ sealed typed Object subclass: HostPlatform
   class isWindows -> Boolean =>
     {family, _} := (Erlang os) type
     family =:= #win32
+
+  /// Whether an IPv6 socket can listen on `::1` here (some containers have
+  /// no IPv6).
+  class hasIPv6 -> Boolean =>
+    opened := (Erlang gen_tcp) listen: 0 with: #(#inet6, {#ip, {0, 0, 0, 0, 0, 0, 0, 1}})
+    opened isOk ifTrue: [(Erlang gen_tcp) close: opened value]
+    opened isOk
