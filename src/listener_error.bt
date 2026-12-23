@@ -18,6 +18,6 @@
 /// cause := failed reason   // => a ListenerError
 /// cause reason             // => #eacces
 /// ```
-typed Error subclass: ListenerError
+sealed typed Error subclass: ListenerError
 
   printString -> String => self message
