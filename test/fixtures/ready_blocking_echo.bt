@@ -1,0 +1,14 @@
+// Copyright 2026 James Casey
+// SPDX-License-Identifier: Apache-2.0
+
+/// `BlockingEcho` that sends "ready" before it reads. A client that has
+/// "ready" knows the handler is in `handleConnection:`, so a server stop
+/// from then on waits behind the callback: before that, the stop could
+/// reach the handler ahead of its ready message and end it at once.
+Handler subclass: ReadyBlockingEcho
+
+  handleConnection: sock :: Socket state: st :: Object -> HandlerResult =>
+    sock send: "ready"
+    received := sock recv
+    received isOk ifTrue: [sock send: received value]
+    HandlerResult close: st
