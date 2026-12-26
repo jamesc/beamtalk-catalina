@@ -76,7 +76,7 @@ Protocol define: Transport
   class setopts: socket :: Object options: options :: List(Symbol | Tuple) -> Result(Nil, Object)
 
   /// Shut the connection down in one direction: `#read`, `#write` or `#read_write`.
-  class shutdown: socket :: Object how: way :: Symbol -> Result(Nil, Object)
+  class shutdown: socket :: Object how: way :: #read | #write | #read_write -> Result(Nil, Object)
 
   /// Close a connection or listen socket.
   class close: socket :: Object -> Result(Nil, Object)

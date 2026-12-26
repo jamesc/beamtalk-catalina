@@ -78,7 +78,7 @@ sealed typed Object subclass: FlakyTransport
   class setopts: socket :: Object options: options :: List -> Result =>
     (Erlang inet) setopts: socket with: options
 
-  class shutdown: socket :: Object how: way :: Symbol -> Result =>
+  class shutdown: socket :: Object how: way :: #read | #write | #read_write -> Result =>
     (Erlang gen_tcp) shutdown: socket with: way
 
   class close: socket :: Object -> Result => (Erlang gen_tcp) close: socket

@@ -3,7 +3,7 @@
 
 [package]
 name = "catalina"
-version = "0.2.11"
+version = "0.2.12"
 description = "Pure-Beamtalk socket server, a port of Thousand Island"
 min-beamtalk = "0.10.0"
 
