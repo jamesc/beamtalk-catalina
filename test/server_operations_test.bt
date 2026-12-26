@@ -58,7 +58,7 @@ TestCase subclass: ServerOperationsTest
   send: data :: String to: client :: Object -> Object =>
     (Erlang gen_tcp) send: client with: data
 
-  recv: client :: Object within: ms :: Integer -> Object =>
+  recv: client :: Object within: ms :: Integer | #infinity -> Object =>
     result := TCPTransport recv: client length: 0 timeout: ms
     result isOk ifTrue: [HandlerHarness textOf: result value] ifFalse: [result error]
 
@@ -116,27 +116,31 @@ TestCase subclass: ServerOperationsTest
     Timer sleep: 100
     self assert: (self recv: other) equals: "BONJOUR"
 
+  // Waits on events only (BT-7194): how long five 100 ms retries take depends
+  // on the runner, and has been more than 7 s under heavy load.
   testClosesQueuedConnectionsThatNeverGetRoom =>
     port := self
       start: EchoHandler
       options: #{#numAcceptors => 1, #numConnections => 1, #maxConnectionsRetryWait => 100}
     client := self connect: port
+    self send: "HELLO" to: client
+    self assert: (self recv: client within: #infinity) equals: "HELLO"
+    // `client` has the only place now.
+    started := Erlang erlang monotonic_time: #microsecond
     other := self connect: port
-    self send: "HELLO" to: client
     self send: "BONJOUR" to: other
-    Timer sleep: 100
-    self assert: (self recv: other within: 10) equals: #timeout
-    self assert: (self recv: client) equals: "HELLO"
-    // Five retries 100 ms apart, then the acceptor gives up on it.
-    Timer sleep: 500
+    // Closed, never answered: the acceptor gave up on it. The wait has no
+    // deadline of its own; the test timeout catches a server that never does.
+    self assert: (self recv: other within: #infinity) equals: #closed
+    // Not before the five retries. A slow runner only makes this longer.
+    self assert: (Erlang erlang monotonic_time: #microsecond) - started >= 500000
     self send: "HELLO" to: client
-    self assert: (self recv: client) equals: "HELLO"
-    self assert: (self recv: other) equals: #closed
+    self assert: (self recv: client within: #infinity) equals: "HELLO"
     (Erlang gen_tcp) close: client
-    Timer sleep: 500
+    self assert: (self awaitConnections: 0)
     third := self connect: port
     self send: "BUONGIORNO" to: third
-    self assert: (self recv: third) equals: "BUONGIORNO"
+    self assert: (self recv: third within: #infinity) equals: "BUONGIORNO"
 
   testEnumeratesConnectionPids =>
     port := self start: Whoami
