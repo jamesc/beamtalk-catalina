@@ -33,7 +33,9 @@
 /// number accepted.
 ///
 /// Args: `#id`, `#parent` (its `AcceptorSupervisor`), `#server` and
-/// `#config`. Restart: `#transient`.
+/// `#config`.
+///
+/// Restart: `#transient`.
 ///
 /// ## Examples
 /// ```beamtalk

@@ -18,7 +18,9 @@
 /// acceptor's `accept` answers `closed`, which ends it normally: that is
 /// how a server stops accepting while its connections drain.
 ///
-/// Args: `#config`, the server's `ServerConfig`. Restart: `#transient`.
+/// Args: `#config`, the server's `ServerConfig`.
+///
+/// Restart: `#transient`.
 ///
 /// It owns the server's `#listener` telemetry span: started once the
 /// sockets are open, stopped in `terminate:` (so the listener traps exits,
