@@ -39,7 +39,7 @@ sealed typed Object subclass: LegacyTransport
   class setopts: socket :: Object options: options :: List -> Result =>
     TCPTransport setopts: socket options: options
 
-  class shutdown: socket :: Object how: way :: Symbol -> Result =>
+  class shutdown: socket :: Object how: way :: #read | #write | #read_write -> Result =>
     TCPTransport shutdown: socket how: way
 
   class close: socket :: Object -> Result => TCPTransport close: socket

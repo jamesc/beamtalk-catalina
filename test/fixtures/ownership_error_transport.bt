@@ -45,7 +45,7 @@ sealed typed Object subclass: OwnershipErrorTransport
   class setopts: _socket :: Object options: _options :: List -> Result =>
     Result error: #enotsup
 
-  class shutdown: _socket :: Object how: _way :: Symbol -> Result =>
+  class shutdown: _socket :: Object how: _way :: #read | #write | #read_write -> Result =>
     Result error: #enotsup
 
   class sockname: _socket :: Object -> Result => Result error: #enotsup

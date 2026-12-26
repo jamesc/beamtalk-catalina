@@ -139,7 +139,7 @@ sealed typed Value subclass: Socket
 
   /// Shut the connection down in one direction: `#read`, `#write` or
   /// `#read_write`. Emits `socket_shutdown` (`#way`).
-  shutdown: way :: Symbol -> Result(Nil, Object) =>
+  shutdown: way :: #read | #write | #read_write -> Result(Nil, Object) =>
     self isTraced ifTrue: [self event: #socket_shutdown measurements: #{#way => way}]
     self.transport shutdown: self.socket how: way
 

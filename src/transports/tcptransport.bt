@@ -98,7 +98,8 @@ sealed typed Object subclass: TCPTransport
     TransportResult bare: ((Erlang inet) setopts: socket with: options)
 
   /// Shut the connection down in one direction.
-  class shutdown: socket :: Object how: way :: Symbol -> Result(Nil, Object) =>
+  class shutdown: socket :: Object
+      how: way :: #read | #write | #read_write -> Result(Nil, Object) =>
     TransportResult bare: ((Erlang gen_tcp) shutdown: socket with: way)
 
   /// Close a connection or listen socket.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.12
+
+Patch release. Declared types only, no change in behaviour.
+
+- `Socket shutdown:` and a transport's `shutdown:how:` take `#read | #write | #read_write`, the three values they always documented, instead of any `Symbol`. If your code passes a value typed `Symbol`, or your own transport takes one and hands it on to `TCPTransport` or `SSLTransport`, declare it with the same type; the compiler reports the place (BT-7150).
+- The file handle inside `SSLTransport` is declared as `IoDevice | Pid`, which the next Beamtalk type checker needs (BT-7150).
+
 ## 0.2.11
 
 Patch release. It needs Beamtalk 0.10.0 or later (`min-beamtalk`); 0.9.0 is not supported. Until 0.10.0 is released, use a `nightly` or `edge` build.
