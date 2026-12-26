@@ -216,25 +216,35 @@ TestCase subclass: ServerOperationsTest
     self assert: (self recv: client) equals: "GOODBYE"
     self assert: (self awaitDeath: srv within: 3000)
 
-  testForciblyShutsDownConnectionsAfterShutdownTimeout =>
-    // No sleeps: each wait is on the event itself. A `Timer sleep:` can
-    // overshoot by hundreds of milliseconds on a loaded macOS runner
-    // (BT-6230), and the 500 ms shutdown timeout, which the server measures
-    // correctly from the start of the stop, would then expire before the
-    // client got to say HELLO.
-    port := self start: BlockingEcho options: #{#shutdownTimeout => 500}
+  // The next two wait on events, never on the runner's speed: every upper
+  // bound is far longer than what it waits for (BT-6230, BT-7194).
+  testServesAConnectionWhileTheServerStops =>
+    port := self start: ReadyBlockingEcho options: #{#shutdownTimeout => 30000}
     client := self connect: port
-    self assert: (self awaitConnections: 1)
+    self assert: (self recv: client within: 10000) equals: "ready"
     srv := self server
     listener := srv listener unwrap
     self stopInBackground: srv
-    // The listener closes first, so it being gone means the stop has begun;
-    // the connection still being served is the point of the test.
+    // The listener closes first, so it being gone means the stop has begun.
     self assert: (self awaitStopped: listener)
     self assert: srv isAlive
     self send: "HELLO" to: client
-    self assert: (self recv: client) equals: "HELLO"
-    self assert: (self awaitDeath: srv within: 2000)
+    self assert: (self recv: client within: 10000) equals: "HELLO"
+    self assert: (self awaitDeath: srv within: 10000)
+
+  testForciblyShutsDownConnectionsAfterShutdownTimeout =>
+    port := self start: ReadyBlockingEcho options: #{#shutdownTimeout => 500}
+    client := self connect: port
+    self assert: (self recv: client within: 10000) equals: "ready"
+    srv := self server
+    // Nothing is sent, so the handler stays in `recv` (for `readTimeout`,
+    // 60 s): only being killed ends it in time.
+    started := Erlang erlang monotonic_time: #microsecond
+    self stopInBackground: srv
+    self assert: (self recv: client within: 10000) equals: #closed
+    // Not before the timeout. A slow runner only makes this longer.
+    self assert: (Erlang erlang monotonic_time: #microsecond) - started >= 500000
+    self assert: (self awaitDeath: srv within: 10000)
 
   testStopWithAWait =>
     port := self start: BlockingEcho options: #{#shutdownTimeout => 5000}
