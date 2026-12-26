@@ -11,7 +11,9 @@
 /// `continueWith:` step after it has started, never while the server is
 /// waiting on its start.
 ///
-/// Args: `#server`, the `ServerSupervisor`. Restart: `#permanent`.
+/// Args: `#server`, the `ServerSupervisor`.
+///
+/// Restart: `#permanent`.
 ///
 /// ## Examples
 /// ```beamtalk
