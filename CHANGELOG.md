@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The parts of the server that nobody outside needs are now `internal`: `Acceptor`, `AcceptorPoolSupervisor`, `Connection` and `ShutdownListener`. The compiler refuses their names in another package (E0401). None of them was in the README's public API. The next release therefore needs a new series, 0.3.0 (BT-7390).
+
 ## 0.2.12
 
 Patch release. Declared types only, no change in behaviour.

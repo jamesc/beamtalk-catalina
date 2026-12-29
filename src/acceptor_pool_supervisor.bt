@@ -13,7 +13,7 @@
 /// pool := (srv childWithId: #acceptorPool) unwrap
 /// pool whichChildren collect: [:c | c id]   // => #(1, 2, 3)
 /// ```
-typed Supervisor subclass: AcceptorPoolSupervisor
+internal typed Supervisor subclass: AcceptorPoolSupervisor
 
   childSpecs -> List(SupervisionSpec) =>
     server :: ServerSupervisor := self args at: #server
