@@ -30,7 +30,7 @@
 /// Connection start: raw connections: sup config: config handlerConfig: hc span: nil acceptor: self pid
 /// // => Result ok: nil
 /// ```
-sealed typed Object subclass: Connection
+internal sealed typed Object subclass: Connection
 
   /// The acceptor passes its own pid explicitly: this runs in the caller's
   /// process, so calling `erlang:self/0` here would read the caller, not the

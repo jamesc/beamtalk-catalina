@@ -56,7 +56,8 @@ srv := (Catalina start: #{
 
 This is the stable surface: what Buccaneer (the Bandit port) and other
 users may rely on. `SurfaceTest` exercises it the way Bandit uses Thousand
-Island. Anything not listed is internal.
+Island. Anything not listed is internal, and the compiler refuses the name of a
+class marked `internal` in another package.
 
 **Starting and running a server** (`Catalina`, `ServerSupervisor`):
 
@@ -157,7 +158,7 @@ itself (BT-4052).
 | `Transport`, `TCPTransport`, `SSLTransport` | the transports | `Transport`, `Transports.TCP`, `Transports.SSL` |
 | `TransportOptions`, `TransportResult` | listen options; bare error reasons | `Transport.resolve_options/1` |
 | `CatalinaTelemetry`, `CatalinaLogger` | telemetry spans and events; logging them | `Telemetry`, `Logger` |
-| `Listener`, `Acceptor`, `Connection`, the supervisors | the server's internals | as named |
+| `Listener`, `Acceptor`, `Connection`, the supervisors | how the server works inside, not for you to call | as named |
 
 ## Development
 

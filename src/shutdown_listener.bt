@@ -19,7 +19,7 @@
 /// ```beamtalk
 /// srv stop   // ShutdownListener stops the listener first, then the rest drains
 /// ```
-typed Actor subclass: ShutdownListener
+internal typed Actor subclass: ShutdownListener
   state: server :: ServerSupervisor
   // Acquired once by `attach`. A listener restart restarts this actor too
   // (`restForOne`), so the handle cannot go stale. Unset if the server shuts
