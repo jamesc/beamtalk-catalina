@@ -91,12 +91,8 @@ passed through as a raw Erlang proplist (`#(#inet6, {#reuseport, true})`),
 for when the order of the options matters or an option has no Dictionary
 form. Either way, `config transportOptions` answers the proplist.
 
-**Windows.** Two things differ there, and both fail cleanly, with the same
-reason every time. `numListenSockets` above 1 needs `SO_REUSEPORT`, which
-Windows lacks: the start fails with `enotsup`. A Unix domain socket
-(`{#local, path}` in `transportOptions`) fails with `eafnosupport`, the
-reason `gen_tcp` gives for AF_UNIX there. Everything else, including
-`reuseport` with one listen socket, is as on Linux and macOS.
+**Windows** isn't supported: Beamtalk itself isn't built for it any more, and
+Catalina isn't tested there. Beamtalk 0.11.2 was the last version for Windows.
 
 **Handlers** (`Handler`, a `typed` `Server`; subclasses annotate their
 callbacks):

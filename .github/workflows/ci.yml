@@ -16,10 +16,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest]
     defaults:
       run:
-        # Git Bash on Windows, so every step (and install.sh) is the same script.
         shell: bash
     steps:
       - uses: actions/checkout@v4
@@ -35,14 +34,7 @@ jobs:
       - name: Install Beamtalk
         # nightly: beamtalk main once its full platform suite passes, the same build on every platform
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then
-            # install.sh runs under Git Bash; no sudo, and a prefix of our own.
-            curl -fsSL https://beamtalk.dev/install.sh | sh -s -- --nightly --prefix "$HOME/beamtalk"
-            echo "$HOME/beamtalk/bin" >> "$GITHUB_PATH"
-            export PATH="$HOME/beamtalk/bin:$PATH"
-          else
-            curl -fsSL https://beamtalk.dev/install.sh | sudo sh -s -- --nightly --prefix /usr/local
-          fi
+          curl -fsSL https://beamtalk.dev/install.sh | sudo sh -s -- --nightly --prefix /usr/local
           beamtalk --version
 
       - name: Install just
@@ -89,7 +81,7 @@ jobs:
 
   # BT-6147, BT-6148, BT-6149: the tests that failed intermittently on macOS
   # (arm64 and x86_64), run repeatedly. A separate job, so it does not touch
-  # the `ci` job's steps (the Windows/macOS matrix of BT-6153 changes those).
+  # the `ci` job's steps (the matrix of BT-6153 changes those).
   # Every iteration must pass: there are no retries.
   macos-repeat:
     name: macos-repeat (${{ matrix.os }})

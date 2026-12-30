@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The parts of the server that nobody outside needs are now `internal`: `Acceptor`, `AcceptorPoolSupervisor`, `Connection` and `ShutdownListener`. The compiler refuses their names in another package (E0401). None of them was in the README's public API. The next release therefore needs a new series, 0.3.0 (BT-7390).
+- Windows isn't supported any more: Beamtalk isn't built for it after 0.11.2, and Catalina isn't tested there (BT-7532).
 
 ## 0.2.12
 
